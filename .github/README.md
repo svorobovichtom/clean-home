@@ -36,6 +36,28 @@ blurred: they are the owner's.</sub>
 Tested on a Philips 50PUS8546 (Android TV 11, `RTT2.211108.001`). On other Android TVs the home screen
 works and the Philips controls say "not available".
 
+## Install with a coding agent
+
+Paste this into Claude Code, Codex or another coding agent on a computer on the same network as the TV.
+It follows the guide below step by step and asks you for the TV's address, your city and the PIN the TV shows.
+
+```text
+Install Clean home, a quieter home screen for Philips Android TVs, on my TV.
+
+Repo: https://github.com/svorobovichtom/clean-home (default branch clean-home). Clone it, then read AGENTS.md, PROMPT.md and clean-home/README.md before you touch the TV. PROMPT.md's safety rules apply throughout: disable, never uninstall; back up first; keep the Home guard; ask me before anything the family uses.
+
+1. Ask me for the TV's IP address. Have me turn on Network debugging on the TV, connect with adb, and wait for me to accept the prompt on the screen.
+2. Back up the package list, the disabled list, getprop and settings into backup/.
+3. Ask me for my city and put its coordinates in launcher/app/src/main/res/values/clean.xml (clean_weather_lat, clean_weather_lon) for the weather. Skip it if I say no.
+4. Build and install with TV_HOST=<tv ip> launcher/build-and-install.sh (JDK 17, Android SDK 34). Confirm the launcher is Home before going on.
+5. Run the adb grants from clean-home/README.md: READ_TV_LISTINGS and the CleanNowPlaying notification listener.
+6. For the Ambilight and picture controls, pair with the TV's JointSpace API using clean-home/tools/jointspace.py: the TV shows a PIN, ask me for it, then hand the key to the launcher with the adb broadcast the tool prints. If I want guest Wi-Fi in the panel, ask me for its name and password and send them the same way. Never write the key or the password into a file in the repo.
+7. Debloat only if I ask, following PROMPT.md.
+8. When it is done, close ADB as PROMPT.md describes and check it with tools/adb-closed.py.
+```
+
+The same prompt is behind "Copy prompt" on the [demo page](https://svorobovich.com/ui/tv-home/).
+
 ## Build, install, set up
 
 [clean-home/README.md](../clean-home/README.md): building, the ADB grants, pairing with JointSpace, the
