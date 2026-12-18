@@ -13,6 +13,10 @@ Tested on one set only: a Philips 50PUS8546 (2021, TP Vision PH1M platform, Andr
 to work. On any other Android TV the home screen still works, but the Ambilight and picture controls fall back
 to "not available".
 
+![Clean home on the Philips 50PUS8546, in Russian. The dock's apps and the Continue row are blurred: they are the owner's.](docs/home-philips.jpg)
+
+A prototype of the same screen, in English, runs in the browser: [svorobovich.com/ui/tv-home](https://svorobovich.com/ui/tv-home/).
+
 ## What it adds
 
 - **A calm home screen.** Clock, date and outdoor weather on one line, a dock of five apps on the wallpaper,
