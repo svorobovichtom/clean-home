@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Clean home screen (CleanHome): the design from clean-home/prototype/index.html. Settings, not translated. -->
+<resources>
+    <!-- On by default in this fork; toggled in the launcher settings (key clean_home). false gives the stock
+         CleanYourTV screen back. -->
+    <bool name="clean_home">true</bool>
+    <!-- Outdoor weather in the top bar, from Open-Meteo for these coordinates (decimal degrees, e.g. 51.5074 and
+         -0.1278). Empty: no weather line and no network request. -->
+    <string name="clean_weather_lat" translatable="false"></string>
+    <string name="clean_weather_lon" translatable="false"></string>
+    <!-- View tag: which cover image a view is waiting for (CleanArt drops answers that arrive late). -->
+    <item name="clean_art_uri" type="id" />
+</resources>

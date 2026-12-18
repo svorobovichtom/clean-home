@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Clean home screen text. Russian is in values-ru/clean_strings.xml. -->
+<resources>
+    <string name="clean_home_state">Home screen: %1$s</string>
+    <string name="clean_home_clean">clean</string>
+    <string name="clean_home_classic">classic</string>
+    <!-- Label of the empty notification listener used only to read media sessions ("Now playing"). -->
+    <string name="clean_now_playing">Now playing</string>
+
+    <string name="clean_all_apps">All apps</string>
+    <string name="clean_continue">Continue</string>
+    <string name="clean_new_releases">New releases</string>
+    <string name="clean_blackout">Screen off · sound keeps playing\nany button turns it back on</string>
+    <string name="clean_move_hint">Arrows move · OK done</string>
+    <string name="clean_open_failed">Could not open</string>
+    <string name="clean_opened">Opened %1$s</string>
+    <string name="clean_ps5_on">PlayStation 5 turned on</string>
+    <string name="clean_ps5_on_hint">OK switch · Back stay</string>
+    <string name="clean_ps5_asleep">Asleep · OK wakes it</string>
+    <string name="clean_ps5_awake">On</string>
+
+    <!-- Control panel -->
+    <string name="clean_source">Source</string>
+    <string name="clean_source_sub">HDMI and antenna</string>
+    <string name="clean_antenna">Antenna</string>
+    <string name="clean_off">Off</string>
+    <string name="clean_amb_off_short">Off</string>
+    <string name="clean_no_link">No connection</string>
+    <string name="clean_no_link_tv">No connection to the TV</string>
+    <string name="clean_tv_menu">TV menu</string>
+    <string name="clean_sleep">Sleep timer</string>
+    <string name="clean_minutes">%1$d min</string>
+    <string name="clean_sound_only">Sound only</string>
+    <string name="clean_sound_only_sub">Screen turns off</string>
+    <string name="clean_guest_wifi">Guest Wi‑Fi</string>
+    <string name="clean_guest_wifi_title">GUEST WI‑FI</string>
+    <string name="clean_not_set">Not set up</string>
+    <string name="clean_settings">Settings</string>
+    <string name="clean_settings_sub">TV</string>
+    <string name="clean_network">Network</string>
+    <string name="clean_network_unset">not set</string>
+    <string name="clean_password">Password</string>
+    <string name="clean_motion_title">Motion smoothing</string>
+    <string name="clean_motion_unavailable">Not available in the Game and Monitor picture styles</string>
+    <string name="clean_motion_custom">A custom style from the TV menu is on</string>
+    <string name="clean_motion_set">Motion: %1$s</string>
+    <string name="clean_need_key">Needs a JointSpace key</string>
+    <string name="clean_brightness">Brightness</string>
+    <string name="clean_saturation">Saturation</string>
+    <string name="clean_amb_all">All Ambilight settings</string>
+    <string name="clean_amb_on">Ambilight on</string>
+    <string name="clean_amb_off">Ambilight off</string>
+    <string name="clean_tv_no_answer">Failed: the TV did not answer</string>
+    <string name="clean_tv_silent">The TV did not answer</string>
+    <string name="clean_sleep_off">Sleep timer off</string>
+    <string name="clean_sleep_in">Turns off in %1$d min</string>
+    <string name="clean_guest_unset">No guest network set up</string>
+    <string name="clean_not_on_this_tv">Not available on this TV</string>
+
+    <!-- Ambilight styles, in the order of the Philips menu (CleanPanel: VIDEO_SETTING, AUDIO_ITEM, LOUNGE_ITEM). -->
+    <string-array name="clean_amb_categories">
+        <item>Video</item>
+        <item>Audio</item>
+        <item>Colour</item>
+    </string-array>
+    <string-array name="clean_amb_video">
+        <item>Standard</item>
+        <item>Natural</item>
+        <item>Sports</item>
+        <item>Vivid</item>
+        <item>Game</item>
+    </string-array>
+    <string-array name="clean_amb_audio">
+        <item>Lumina</item>
+        <item>Retro</item>
+        <item>Party</item>
+    </string-array>
+    <string-array name="clean_amb_color">
+        <item>Hot lava</item>
+        <item>Deep water</item>
+        <item>Fresh nature</item>
+        <item>Warm white</item>
+        <item>Custom colour</item>
+    </string-array>
+    <!-- Philips motion styles Off, Standard, Smooth (CleanPanel.MOTION_ITEM 0, 3, 4) and a line on each. -->
+    <string-array name="clean_motion">
+        <item>Off</item>
+        <item>Standard</item>
+        <item>Smooth</item>
+    </string-array>
+    <string-array name="clean_motion_notes">
+        <item>No frame interpolation, lowest latency</item>
+        <item>Moderate interpolation: 30 fps looks smoother</item>
+        <item>30 fps close to 60, more latency</item>
+    </string-array>
+
+    <!-- Continue row -->
+    <string name="clean_season_episode">S%1$s · E%2$s</string>
+    <string name="clean_episode">Episode %1$s</string>
+    <string name="clean_movie">Movie</string>
+    <string name="clean_left">%1$s left</string>
+    <string name="clean_min">%1$d min</string>
+    <string name="clean_h">%1$d h</string>
+    <string name="clean_h_min">%1$d h %2$d min</string>
+    <string name="clean_next_episode">Next episode</string>
+    <string name="clean_new_episode">New episode</string>
+    <string name="clean_new_season">New season</string>
+    <string name="clean_watchlist">On your list</string>
+
+    <!-- Weather: WMO codes from Open-Meteo, and the forecast after the temperature -->
+    <string name="clean_w_clear">Clear</string>
+    <string name="clean_w_mainly_clear">Mainly clear</string>
+    <string name="clean_w_partly_cloudy">Partly cloudy</string>
+    <string name="clean_w_overcast">Overcast</string>
+    <string name="clean_w_fog">Fog</string>
+    <string name="clean_w_drizzle">Drizzle</string>
+    <string name="clean_w_rain">Rain</string>
+    <string name="clean_w_snow">Snow</string>
+    <string name="clean_w_showers">Showers</string>
+    <string name="clean_w_snow_showers">Snow showers</string>
+    <string name="clean_w_storm">Thunderstorm</string>
+    <string name="clean_p_rain">rain</string>
+    <string name="clean_p_snow">snow</string>
+    <string name="clean_p_storm">thunderstorm</string>
+    <string name="clean_fc_evening">this evening %1$s</string>
+    <string name="clean_fc_night">tonight %1$s</string>
+    <string name="clean_fc_tomorrow">tomorrow %1$s</string>
+</resources>

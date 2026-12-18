@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clean home — prototype v11</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ═══ Токены ═══════════════════════════════════════════════════════════════
+   Сетка 8. Правило вложенности: внешнее скругление = внутреннее + отступ.
+   Правило отступов: зазор между элементами ≤ отступу от края контейнера.   */
+:root{
+  --safe-x:88px; --safe-y:56px;        /* 11 и 7 шагов сетки; 88 даёт ровно пять плиток по 320 */
+
+  /* Типографика: одна шкала на весь интерфейс */
+  /* Шкала: 20 · 24 · 32 · 48, высота строки — ближайшее кратное 8 (24 · 32 · 40 · 56).
+     Часы задаются не кеглем, а высотой цифр: 80 px = 10 шагов сетки → кегль 110 (у Inter цифра = 0.7273 кегля). */
+  --fs-display:110px; --fs-title:48px; --fs-head:32px; --fs-body:24px; --fs-label:20px;
+  --cap:.7273em;
+
+  /* Док: отступ = зазор = 24 → скругление дока 20 + 24 = 44 */
+  --r-tile:20px; --dock-pad:24px; --gap:24px; --r-dock:calc(var(--r-tile) + var(--dock-pad));
+  --tile-w:320px; --tile-h:192px;
+
+  /* Пункт управления: 24 + 16 = 40; ширина 16 + 232 + 16 + 232 + 16 */
+  --r-item:24px; --cc-pad:16px; --row-pad:20px; --qr:192px; --r-cc:calc(var(--r-item) + var(--cc-pad)); --cc-w:512px;
+
+  --surface:#25252a; --surface-2:#313137; --surface-3:#3d3d44;
+  --line:rgba(255,255,255,.08);
+  --t1:rgba(255,255,255,.96); --t2:rgba(255,255,255,.62); --t3:rgba(255,255,255,.40);
+  --focus:#55555e;                     /* фокус в панели: светлее поверхности, текст остаётся белым */
+  --cap-top:8px;                       /* капсула 64 по центру строки 80 */
+  --green:#34c759;
+
+  /* Движение: только transform и opacity — то же самое перенесём в Android 1 в 1 */
+  --ease:cubic-bezier(.2,.8,.2,1);     /* стандартная кривая (PathInterpolator 0.2,0.8,0.2,1) */
+  --d-out:120ms; --d-focus:160ms; --d-panel:240ms; --d-scroll:420ms;
+
+  /* Раскладка: всё, чем темы отличаются по вертикали */
+  --hdr-h:80px; --shelf-top:568px; --dock-top:720px; --grid-top:1016px; --grid-row-gap:72px; --cols:5; --sec-gap:72px; --ps-ic:64px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;overflow:hidden;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 0}
+#wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+#stage{position:relative;width:1920px;height:1080px;flex:none;background:#0a0a0c;overflow:hidden;color:var(--t1)}
+svg{display:block}
+
+#wall{position:absolute;inset:0;background-size:cover;background-position:center}
+#readab{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(0,0,0,.42) 0%,rgba(0,0,0,0) 32%),linear-gradient(0deg,rgba(0,0,0,.7) 0%,rgba(0,0,0,0) 55%)}
+
+/* ── Шапка ── */
+/* ── Верх: одна строка высотой в цифры часов (80) ──
+   дата стоит по верхушкам цифр, погода — на их базовой линии, капсула по центру строки */
+header{position:absolute;left:var(--safe-x);right:var(--safe-x);top:var(--safe-y);height:var(--hdr-h);display:flex;align-items:center;gap:32px;transition:opacity var(--d-panel) var(--ease)}
+.time{font-size:var(--fs-display);font-weight:200;letter-spacing:-.035em;height:var(--hdr-h);line-height:var(--hdr-h);font-variant-numeric:tabular-nums;margin-left:-6px}
+.meta{flex:1;height:var(--hdr-h);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;font-size:var(--fs-body);color:var(--t2);letter-spacing:-.01em}
+.meta>*{height:var(--cap);line-height:var(--cap);display:flex;align-items:center;gap:8px;white-space:nowrap}   /* блок строки = высоте прописной */
+.meta #date{color:var(--t1)}
+.meta .wx b{font-weight:500;color:var(--t1)}
+.meta .wx svg{width:28px;height:28px;color:var(--t1)}
+.meta .wx .fc{color:var(--t3)}.capsule{order:3;height:64px;padding:0 8px;border-radius:32px;background:rgba(22,22,26,.6);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;transition:background var(--d-focus) var(--ease),transform var(--d-focus) var(--ease),opacity var(--d-focus) var(--ease)}
+.capsule .ci{height:48px;padding:0 12px;display:flex;align-items:center;gap:8px;font-size:var(--fs-label);font-weight:500}
+.capsule .ci svg{width:24px;height:24px}
+.capsule .div{width:1px;height:24px;background:var(--line)}
+.capsule.f{background:var(--focus);transform:scale(1.04)}
+.capsule.f .div{background:rgba(255,255,255,.16)}
+.cc-open .capsule{opacity:0}
+
+/* ── Полка, док, сетка ── */
+#scroller{position:absolute;inset:0;transition:transform var(--d-scroll) var(--ease)}
+.shelf{position:absolute;left:var(--safe-x);top:var(--shelf-top);transition:opacity var(--d-panel) var(--ease)}
+.shelf h1{font-size:var(--fs-title);font-weight:600;letter-spacing:-.022em;line-height:56px}
+.shelf p{margin-top:8px;font-size:var(--fs-body);line-height:32px;color:var(--t2);letter-spacing:-.01em}
+/* смена заголовка: старый уходит за 120 мс в сторону, откуда ушёл фокус, новый приходит за 240 мс с той стороны, куда фокус пришёл */
+.sl{position:absolute;left:0;top:0;white-space:nowrap}
+.sl h1,.sl p{transition:opacity var(--d-panel) var(--ease),transform var(--d-panel) var(--ease)}
+.sl p{transition-delay:40ms}
+.sl.in h1,.sl.in p{opacity:0;transform:translateX(var(--dx))}
+.sl.out h1,.sl.out p{opacity:0;transform:translateX(var(--dx));transition-duration:var(--d-out);transition-delay:0ms}
+.dock{position:absolute;left:var(--safe-x);right:var(--safe-x);top:var(--dock-top);padding:var(--dock-pad);border-radius:var(--r-dock);background:rgba(16,16,20,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset 0 0 0 1px var(--line);display:flex;gap:var(--gap);justify-content:center}
+.grid{position:absolute;left:calc(var(--safe-x) + var(--dock-pad));right:calc(var(--safe-x) + var(--dock-pad));top:var(--grid-top);display:grid;grid-template-columns:repeat(var(--cols),var(--tile-w));justify-content:center;gap:var(--grid-row-gap) var(--gap)}
+.tile{position:relative;width:var(--tile-w);height:var(--tile-h);border-radius:var(--r-tile);transition:transform var(--d-focus) var(--ease),box-shadow var(--d-focus) var(--ease)}
+.tile .face{position:absolute;inset:0;border-radius:inherit;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:16px;background-size:cover;background-position:center}
+.tile .face::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);pointer-events:none}
+.tile .word{font-weight:600;font-size:var(--fs-head);letter-spacing:-.02em}
+.tile.f{transform:scale(1.08);box-shadow:0 24px 48px rgba(0,0,0,.6);z-index:3}
+.tile.f .face::after{box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+.grid .cap{position:absolute;left:0;right:0;top:calc(100% + 16px);text-align:center;font-size:var(--fs-label);line-height:24px;color:var(--t1);opacity:0;transition:opacity var(--d-focus) var(--ease)}
+.grid .tile.f .cap{opacity:1}
+/* PS5: метка HDMI стоит в 16 от краёв → её скругление 20 − 16 = 4 */
+.chip{position:absolute;left:16px;bottom:16px;padding:4px 8px;border-radius:4px;background:rgba(255,255,255,.14);font-size:var(--fs-label);line-height:24px;font-weight:600;letter-spacing:.02em;color:#fff}
+
+/* ── Пункт управления: одна панель, страницы внутри ──
+   Модуль/строка 24, отступ панели 16 → скругление панели 24 + 16 = 40.
+   Зазор между модулями 16 = отступу панели.                                */
+#scrim{position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;transition:opacity var(--d-panel) var(--ease);pointer-events:none}
+.cc-open #scrim{opacity:1}
+#cc{position:absolute;right:var(--safe-x);top:calc(var(--safe-y) + var(--cap-top));width:var(--cc-w);height:0;border-radius:var(--r-cc);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line),0 32px 80px rgba(0,0,0,.5);overflow:hidden;opacity:0;transform:scale(.96);transform-origin:100% 0;pointer-events:none;
+  transition:opacity var(--d-panel) var(--ease),transform var(--d-panel) var(--ease),height var(--d-panel) var(--ease)}
+.cc-open #cc{opacity:1;transform:none}
+.page{position:absolute;left:0;right:0;top:0;padding:var(--cc-pad);opacity:0;transition:opacity var(--d-out) var(--ease),transform var(--d-panel) var(--ease)}
+.page.before{transform:translateX(-24px)}.page.after{transform:translateX(24px)}
+.page.on{opacity:1;transform:none;transition:opacity var(--d-panel) var(--ease) 60ms,transform var(--d-panel) var(--ease)}
+.foc{transition:background var(--d-focus) var(--ease),color var(--d-focus) var(--ease),transform var(--d-focus) var(--ease)}
+.foc.f{background:var(--focus)!important;color:var(--t1)!important}
+
+#mods{display:grid;grid-template-columns:1fr 1fr;gap:var(--cc-pad)}
+.mod{height:136px;border-radius:var(--r-item);background:var(--surface-2);padding:20px;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.mod .top{display:flex;justify-content:space-between;align-items:flex-start}
+.mod .top svg{width:32px;height:32px}
+.mod .top .chev{width:20px;height:20px;color:var(--t3)}
+.mod .t{font-size:var(--fs-body);line-height:32px;font-weight:600;letter-spacing:-.01em}
+.mod .s{font-size:var(--fs-label);line-height:24px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mod.f{transform:scale(1.04)}
+.mod.f .top .chev{color:var(--t2)}
+
+.plab{font-size:var(--fs-label);line-height:24px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--t3);padding:8px 20px}
+.row{height:72px;border-radius:var(--r-item);padding:0 20px;display:flex;align-items:center;gap:16px;font-size:var(--fs-body);letter-spacing:-.01em}
+.row svg{width:28px;height:28px;flex:none}
+.row .lab{flex:1;white-space:nowrap}
+.row .lab.b{font-weight:600}
+.row .val{color:var(--t2);display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.row.f .val{color:var(--t1)}
+.row .arr{width:20px;height:20px;opacity:0;transition:opacity var(--d-focus) var(--ease)}
+.row.f .arr{opacity:1}
+.row .chev{width:20px;height:20px;color:var(--t3)}
+.row.f .chev{color:var(--t2)}
+.row.fill{background:var(--surface-2)}
+.ck{width:24px;height:24px}
+.mt16{margin-top:16px}.mt8{margin-top:8px}
+.pnote{padding:8px var(--row-pad) 0;font-size:var(--fs-label);line-height:24px;color:var(--t2)}
+
+.sw{width:56px;height:32px;border-radius:16px;background:rgba(255,255,255,.18);position:relative;flex:none;transition:background var(--d-focus) var(--ease)}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:12px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform var(--d-focus) var(--ease)}
+.sw.on{background:var(--green)}.sw.on::after{transform:translateX(24px)}
+.f .sw:not(.on){background:rgba(255,255,255,.3)}
+
+/* сегменты: контейнер 24, отступ 4 → сегмент 20 */
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:var(--r-item);background:var(--surface-2)}
+.seg span{height:56px;border-radius:calc(var(--r-item) - 4px);display:flex;align-items:center;justify-content:center;font-size:var(--fs-body);font-weight:500;color:var(--t2)}
+.seg span.on{background:var(--surface-3);color:var(--t1)}
+.styles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sc{height:64px;border-radius:var(--r-item);background:var(--surface-2);padding:0 20px;display:flex;align-items:center;gap:12px;font-size:var(--fs-body);min-width:0;position:relative}
+.sc .lab{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc i{width:24px;height:24px;border-radius:8px;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.sc .ck{position:absolute;right:16px;top:20px;opacity:0}
+.sc.on{background:var(--surface-3)}
+.sc.on .ck{opacity:1}
+.sc.on .lab{padding-right:28px}
+.bar{position:relative;width:160px;height:8px;border-radius:4px;background:rgba(255,255,255,.16)}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--t1);transition:width var(--d-focus) var(--ease)}
+.bar b{position:absolute;top:-6px;width:20px;height:20px;margin-left:-10px;border-radius:10px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transform:scale(0);transition:transform var(--d-focus) var(--ease),left var(--d-focus) var(--ease)}
+.row.f .bar{background:rgba(255,255,255,.24)}.row.f .bar b{transform:scale(1)}
+.num{width:28px;text-align:right}
+#ambRest{transition:opacity var(--d-panel) var(--ease)}
+.dim{opacity:.32}
+
+/* ── Полосы под доком: Продолжить, новинки приложения, все приложения ──
+   Позиции считает layout(): секция = заголовок 24 + 16 + содержимое, между секциями --sec-gap. */
+.sec{position:absolute;left:calc(var(--safe-x) + var(--dock-pad));right:calc(var(--safe-x) + var(--dock-pad));transition:opacity var(--d-panel) var(--ease)}
+.sec h2{font-size:var(--fs-body);line-height:24px;font-weight:600;letter-spacing:-.01em;color:var(--t2);margin-bottom:16px}
+#sec_apps .grid{position:static}
+.track{display:flex;gap:var(--gap);transition:transform var(--d-scroll) var(--ease)}
+.card{flex:none}
+.card .art{position:relative;border-radius:var(--r-tile);overflow:hidden;transition:transform var(--d-focus) var(--ease),box-shadow var(--d-focus) var(--ease)}
+.card .art::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);pointer-events:none}
+.card.f .art{transform:scale(1.06);box-shadow:0 16px 40px rgba(0,0,0,.55);z-index:3}
+.card.f .art::after{box-shadow:inset 0 0 0 2px rgba(255,255,255,.85)}
+.card.wide .art{width:var(--tile-w);height:var(--tile-h)}
+.card.poster .art{width:var(--pw);height:var(--ph)}
+.card .art.img{background-size:cover;background-position:center}
+/* прогресс — «пилюля» по низу карточки в отступе 12; бейдж в том же отступе → скругление = скругление карточки − 12 */
+.card .pr{position:absolute;left:12px;right:12px;bottom:12px;height:4px;border-radius:2px;background:rgba(255,255,255,.28)}
+.card .pr i{display:block;height:100%;border-radius:2px;background:#fff}
+.card .bd{position:absolute;left:12px;top:12px;padding:4px 8px;border-radius:calc(var(--r-tile) - 12px);background:#fff;color:#111;font-size:14px;line-height:16px;font-weight:600}
+.card .ct{margin-top:12px;width:var(--tile-w)}
+.card .ct b{display:block;font-size:var(--fs-label);line-height:24px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .ct span{display:block;font-size:var(--fs-label);line-height:24px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .pt{position:absolute;left:12px;right:12px;bottom:12px;font-size:var(--fs-label);line-height:24px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+
+/* ── Предложение переключиться: карточка как панель (--r-cc, отступ --cc-pad); значок в отступе → --r-item ── */
+#psb{position:absolute;right:var(--safe-x);top:calc(var(--safe-y) + var(--hdr-h) + 24px);display:flex;align-items:center;padding:var(--cc-pad);border-radius:var(--r-cc);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line),0 24px 64px rgba(0,0,0,.5);opacity:0;transform:translateY(-12px);transition:opacity var(--d-panel) var(--ease),transform var(--d-panel) var(--ease);pointer-events:none;z-index:6}
+#psb.on{opacity:1;transform:none}
+#psb .pl{width:var(--ps-ic);height:var(--ps-ic);border-radius:var(--r-item);background:radial-gradient(120% 120% at 20% 0%,#1d6fe6 0%,#0a49b0 50%,#032a6e 100%);display:flex;align-items:center;justify-content:center;color:#fff}
+#psb .tx{padding:0 var(--row-pad);display:flex;flex-direction:column}
+#psb b{font-size:var(--fs-body);line-height:32px;font-weight:600}
+#psb span{font-size:var(--fs-label);line-height:24px;color:var(--t2)}
+.clean #psb b{line-height:24px}
+
+/* ── Сейчас играет: вторая капсула слева от главной; видна, пока идёт музыка ── */
+.capsule.np{order:2;margin-right:-16px}
+.np .ci{gap:12px}
+.np .ci .tr{max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.np .ci .ar{color:var(--t2);font-weight:400}
+.np .pp{width:20px;height:20px}
+.np.off{display:none}
+
+/* ── Экран выключен: в Android — родная команда Philips «выключить экран», звук остаётся ── */
+#blackout{position:absolute;inset:0;background:#000;z-index:8;opacity:0;pointer-events:none;transition:opacity 400ms var(--ease);display:flex;align-items:flex-end;justify-content:center;padding-bottom:64px}
+#blackout span{font-size:var(--fs-label);line-height:28px;color:rgba(255,255,255,.28);text-align:center;transition:opacity 400ms var(--ease) 2.4s;opacity:0}
+#blackout.on{opacity:1}
+#blackout.on span{opacity:1}
+#blackout.on.quiet span{opacity:0;transition-delay:0s}
+
+/* ── Wi‑Fi для гостей: без вложенных подложек. QR — белая карточка прямо в углу панели:
+   стоит в отступе панели, поэтому её скругление = скругление панели − отступ = --r-item (40 − 16 = 24, в «Чистой» 32 − 12 = 20).
+   Белое поле вокруг кода — тихая зона самого кода. Текст справа без подложки, отступ от карточки = отступу текста в строках.
+   Высота страницы = высота QR: заголовок по верхнему краю карточки, пароль — по нижнему. */
+.wq{display:flex}
+.wq .qr{flex:none;width:var(--qr);height:var(--qr);border-radius:var(--r-item);overflow:hidden;background:#fff}
+.wq .qr svg{width:100%;height:100%}
+.wq .wt{flex:1;min-width:0;padding-left:var(--row-pad);display:flex;flex-direction:column;justify-content:space-between}
+.wq .wh{font-size:var(--fs-label);line-height:24px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--t3)}
+.wq dt{font-size:var(--fs-label);line-height:24px;color:var(--t3)}
+.wq dd{font-size:var(--fs-body);line-height:32px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wq dd+dt{margin-top:8px}
+.clean .wq .wh{font-size:14px}
+
+/* ═══ Тема «Чистая» (T) ═════════════════════════════════════════════════════
+   Тот же экран, на шаг мельче и тише: шесть колонок вместо пяти, плитки 16:9
+   без подложки дока, шкала 18 · 20 · 28 · 36, часы 48 по высоте цифр (кегль 66).
+   Шесть плиток 256 + пять зазоров 32 = 1696 → поля по 112.                    */
+#stage.clean{
+  --safe-x:112px; --safe-y:64px;
+  --fs-display:110px; --fs-title:36px; --fs-head:28px; --fs-body:20px; --fs-label:18px;
+  --r-tile:16px; --dock-pad:0px; --gap:32px; --tile-w:256px; --tile-h:144px;
+  --r-item:20px; --cc-pad:12px; --row-pad:16px; --qr:160px; --cc-w:448px;
+  /* производные считаются там, где объявлены: в :root это уже готовые 44 и 40, поэтому пересчитываем здесь */
+  --r-cc:calc(var(--r-item) + var(--cc-pad)); --r-dock:calc(var(--r-tile) + var(--dock-pad));
+  --hdr-h:80px; --cap-top:8px;   /* верх — как в «Классике»: с дивана мелкий верх не читался */
+  --shelf-top:616px; --dock-top:704px; --grid-top:984px; --grid-row-gap:64px; --cols:6; --sec-gap:64px; --ps-ic:56px;
+}
+.clean:not(.below) .sec{opacity:.16}   /* пока фокус на доке, полосы ниже приглушены */
+.clean header{--fs-body:24px;--fs-label:20px}   /* шрифты верха — классические, остальной экран остаётся мельче */
+.clean .meta>*{gap:8px}
+.clean #readab{background:none}   /* затемнение запечено в обои с зерном: CSS-градиент на телевизоре шёл полосами */
+.clean .capsule{background:rgba(255,255,255,.08);box-shadow:none}
+.clean .capsule .ci{font-weight:400;color:var(--t2)}
+.clean .capsule .div{background:rgba(255,255,255,.12)}
+.clean .capsule.f{background:rgba(255,255,255,.9);transform:scale(1.04)}
+.clean .capsule.f .ci{color:#111}
+.clean .capsule.f .div{background:rgba(0,0,0,.12)}
+.clean .capsule.f .ci .ar{color:rgba(0,0,0,.55)}
+.clean .shelf h1{font-weight:500;letter-spacing:-.015em;line-height:40px}
+.clean .shelf p{margin-top:4px;line-height:24px}
+.clean .dock{background:none;box-shadow:none;border-radius:0;justify-content:flex-start}
+.clean .tile .face{gap:12px}
+.clean .tile .face::after{box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.clean .tile.f{transform:scale(1.06);box-shadow:0 16px 40px rgba(0,0,0,.55)}
+.clean .tile.f .face::after{box-shadow:inset 0 0 0 2px rgba(255,255,255,.85)}
+.clean .tile:not(.f) .face{filter:brightness(.88)}
+.clean .tile .face{transition:filter var(--d-focus) var(--ease)}
+.clean .chip{left:12px;bottom:12px;padding:4px 8px;font-size:14px;line-height:16px}
+/* панель: строки на шаг ниже, остальное по тем же правилам вложенности (20 + 12 = 32) */
+.clean .mod{height:112px;padding:16px}
+.clean .mod.f{transform:scale(1.02)}     /* при отступе 12 оставляем лёгкое увеличение: зазор до края 12 → 10 */
+.clean .mod .top svg{width:26px;height:26px}
+.clean .mod .t{line-height:28px}
+.clean .row{height:56px;padding:0 16px;gap:12px}
+.clean .row svg{width:22px;height:22px}
+.clean .plab{padding:8px 16px;font-size:14px}
+.clean .seg span{height:44px}
+.clean .sc{height:52px;padding:0 16px}
+.clean .sc .ck{top:14px}
+.clean .sw{width:48px;height:28px;border-radius:14px}
+.clean .sw::after{width:20px;height:20px;border-radius:10px}
+.clean .sw.on::after{transform:translateX(20px)}
+.clean .bar{width:136px;height:6px}
+.clean .bar b{top:-6px;width:18px;height:18px;margin-left:-9px}
+
+#toast{position:absolute;left:50%;bottom:48px;transform:translate(-50%,16px);padding:16px 32px;border-radius:999px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);font-size:var(--fs-body);opacity:0;transition:opacity var(--d-panel) var(--ease),transform var(--d-panel) var(--ease)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#guides{position:absolute;inset:0;pointer-events:none;display:none;z-index:9}
+#guides.on{display:block}
+#guides .safe{position:absolute;left:var(--safe-x);right:var(--safe-x);top:var(--safe-y);bottom:var(--safe-y);outline:2px dashed rgba(255,80,80,.7)}
+#guides .base{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(80,160,255,.10) 0 1px,transparent 1px 8px)}
+#hint{position:fixed;left:16px;bottom:12px;font:13px Inter,system-ui;color:rgba(255,255,255,.5);transition:opacity 600ms}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <div id="wall"></div><div id="readab"></div>
+  <div id="scroller">
+    <div class="shelf" id="shelf"></div>
+    <div class="dock" id="dock"></div>
+    <div class="sec" id="sec_cont"><h2 data-t="cont"></h2><div class="track" id="contTrack"></div></div>
+    <div class="sec" id="sec_new"><h2 data-t="newRow"></h2><div class="track" id="newTrack"></div></div>
+    <div class="sec" id="sec_apps"><h2 data-t="allApps"></h2><div class="grid" id="grid"></div></div>
+  </div>
+  <header id="hdr">
+    <div class="time" id="time">23:10</div>
+    <div class="capsule np" id="np"></div>
+    <div class="capsule" id="capsule"></div>
+    <div class="meta"><span id="date"></span><span class="wx" id="wx"></span></div>
+  </header>
+  <div id="scrim"></div>
+  <div id="cc">
+    <div class="page" id="pg_root"><div id="mods"></div></div>
+    <div class="page" id="pg_inp"><div class="plab" data-t="source"></div><div id="inRows"></div>
+      <div class="plab mt16" data-t="motion"></div>
+      <div class="seg" id="motSeg"></div><div class="pnote" id="motNote"></div></div>
+    <div class="page" id="pg_amb"></div>
+    <div class="page" id="pg_wifi"></div>
+  </div>
+  <div id="psb"><div class="pl"></div><div class="tx"><b data-t="psOn"></b><span data-t="psHint"></span></div></div>
+  <div id="blackout"><span data-t="blackout" data-html></span></div>
+  <div id="toast"></div>
+  <div id="guides"><div class="base"></div><div class="safe"></div></div>
+</div></div>
+<div id="hint" data-t="hint"></div>
+
+<!-- posters/posters.js пишет tools/fetch_posters.py (TMDB); его нет в репозитории, без него страница берёт заглушки -->
+<script src="posters/posters.js"></script>
+<script>
+/* ── Иконки интерфейса ── */
+const P={
+ hdmi:'<path d="M3.5 8.5h17v4.2l-2.2 3.3H5.7l-2.2-3.3z"/><path d="M8 12.2h8"/>',
+ bulb:'<path d="M9.2 17.5h5.6M10.2 20.5h3.6"/><path d="M12 3.5a5.8 5.8 0 0 0-3.4 10.5c.6.5.9 1.1.9 1.8v1.7h5v-1.7c0-.7.3-1.3.9-1.8A5.8 5.8 0 0 0 12 3.5z"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z"/>',
+ ant:'<path d="M12 10v10.5M8.5 20.5h7M5.5 3.5 12 10l6.5-6.5"/>',
+ moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+ left:'<path d="m15 5-7 7 7 7"/>', right:'<path d="m9 5 7 7-7 7"/>', check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+ reel:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="7.2" r="1.7"/><circle cx="12" cy="16.8" r="1.7"/><circle cx="7.2" cy="12" r="1.7"/><circle cx="16.8" cy="12" r="1.7"/>',
+ folder:'<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+ cloud:'<path d="M7 18.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 11.6 3.5 3.5 0 0 0 7 18.5z"/>',
+ screenoff:'<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20M4.5 3l15 15"/>',
+ wifi:'<path d="M2.5 9.2a14 14 0 0 1 19 0M5.6 12.6a9.4 9.4 0 0 1 12.8 0M8.7 15.9a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19.2" r=".9" fill="currentColor"/>',
+ play:'<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
+ pause:'<path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="3"/>'
+};
+const ic=(n,sw=1.7,cls='')=>`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
+/* Логотипы брендов (Simple Icons, CC0) — контуры встроены прямо сюда, исходники лежат в logos/ */
+const LOGO={"playstation":"M8.984 2.596v17.547l3.915 1.261V6.688c0-.69.304-1.151.794-.991.636.18.76.814.76 1.505v5.875c2.441 1.193 4.362-.002 4.362-3.152 0-3.237-1.126-4.675-4.438-5.827-1.307-.448-3.728-1.186-5.39-1.502zm4.656 16.241l6.296-2.275c.715-.258.826-.625.246-.818-.586-.192-1.637-.139-2.357.123l-4.205 1.5V14.98l.24-.085s1.201-.42 2.913-.615c1.696-.18 3.785.03 5.437.661 1.848.601 2.04 1.472 1.576 2.072-.465.6-1.622 1.036-1.622 1.036l-8.544 3.107V18.86zM1.807 18.6c-1.9-.545-2.214-1.668-1.352-2.32.801-.586 2.16-1.052 2.16-1.052l5.615-2.013v2.313L4.205 17c-.705.271-.825.632-.239.826.586.195 1.637.15 2.343-.12L8.247 17v2.074c-.12.03-.256.044-.39.073-1.939.331-3.996.196-6.038-.479z","playstation5":"M10.4499 14.56905a1.38287 1.38287 0 001.38287-1.38287v-2.37841a.83315.83315 0 01.83416-.83315h2.68403a.03732.03732 0 00.03631-.03732V9.4612a.03631.03631 0 00-.0363-.0363H12.1172a1.38287 1.38287 0 00-1.38388 1.38286v2.38043a.83416.83416 0 01-.83315.83415H7.25347a.03631.03631 0 00-.03631.03632v.47608a.03631.03631 0 00.03631.03631zm6.04488-3.21156V9.4612a.03631.03631 0 01.0363-.0363h7.30772a.03732.03732 0 01.03732.0363v.47609a.03833.03833 0 01-.03732.03732h-6.20929a.03631.03631 0 00-.0363.03631v1.2356a.3954.3954 0 00.3964.39741h4.62267a1.46457 1.46457 0 010 2.9251h-6.0812a.03631.03631 0 01-.0363-.0363v-.47407a.03631.03631 0 01.0363-.03632h5.53047a.91586.91586 0 10-.00706-1.8307h-4.72656a.83315.83315 0 01-.83315-.83416m-10.84608.28645a.83466.83466 0 000-1.66932H.03654a.03732.03732 0 01-.03632-.03732V9.4612a.03631.03631 0 01.03632-.0363h6.1528a1.38388 1.38388 0 010 2.76673H1.9328a.83315.83315 0 00-.83315.83416v1.51299a.03631.03631 0 01-.03631.0363H.03654a.03631.03631 0 01-.03632-.04034v-1.51298a1.38287 1.38287 0 011.38388-1.37783Z","spotify":"M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z","netflix":"m5.398 0 8.348 23.602c2.346.059 4.856.398 4.856.398L10.113 0H5.398zm8.489 0v9.172l4.715 13.33V0h-4.715zM5.398 1.5V24c1.873-.225 2.81-.312 4.715-.398V14.83L5.398 1.5z","kinopoisk":"M12.049 0C5.45 0 .104 5.373.104 12S5.45 24 12.049 24c3.928 0 7.414-1.904 9.592-4.844l-9.803-5.174 6.256 6.418h-3.559l-4.373-6.086V20.4h-2.89V3.6h2.89v6.095L14.535 3.6h3.559l-6.422 6.627 9.98-5.368C19.476 1.911 15.984 0 12.05 0zm10.924 7.133-9.994 4.027 10.917-.713a11.963 11.963 0 0 0-.923-3.314zm-10.065 5.68 10.065 4.054c.458-1.036.774-2.149.923-3.314l-10.988-.74z","twitch":"M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z","primevideo":"M0 9.508c0-.043.01-.073.028-.09.018-.017.047-.025.086-.025h.329c.07 0 .112.034.127.101l.032.119c.091-.088.202-.159.33-.21a1.04 1.04 0 0 1 .396-.079c.294 0 .528.109.7.326.171.217.257.51.257.88 0 .254-.042.475-.127.665-.086.19-.201.335-.347.437a.85.85 0 0 1-.502.154c-.125 0-.243-.02-.355-.06a.857.857 0 0 1-.288-.164v1.003c0 .043-.008.073-.025.09-.017.016-.046.025-.09.025H.115c-.04 0-.068-.009-.086-.025-.019-.017-.028-.047-.028-.09zm1.113.32a.868.868 0 0 0-.447.124v1.206a.834.834 0 0 0 .447.124c.17 0 .296-.058.376-.174.081-.117.121-.3.121-.55 0-.254-.04-.439-.118-.555-.08-.116-.206-.174-.379-.174zm2.248-.087c.121-.134.236-.23.344-.286a.733.733 0 0 1 .345-.085h.063c.043 0 .073.009.092.025.018.017.027.047.027.09v.385c0 .04-.008.068-.025.087-.017.018-.046.027-.089.027a.923.923 0 0 1-.082-.004 1.369 1.369 0 0 0-.383.025c-.1.02-.186.045-.256.076v1.54c0 .04-.008.069-.025.087-.016.018-.046.028-.089.028h-.437c-.04 0-.069-.01-.087-.028-.018-.018-.028-.047-.028-.087V9.508c0-.043.01-.073.028-.09.018-.017.047-.025.087-.025h.328c.07 0 .112.034.128.1zm1.526-.71a.396.396 0 0 1-.278-.096.338.338 0 0 1-.105-.262c0-.11.035-.197.105-.26a.395.395 0 0 1 .278-.097c.116 0 .208.032.278.096.07.064.105.151.105.261a.34.34 0 0 1-.105.262.396.396 0 0 1-.278.096zm-.333.477c0-.043.01-.073.027-.09.019-.017.048-.025.087-.025h.438c.043 0 .072.008.089.025s.025.047.025.09v2.113c0 .04-.008.069-.025.087-.017.018-.046.028-.09.028h-.437c-.04 0-.068-.01-.087-.028-.018-.018-.027-.047-.027-.087zm1.837.11c.161-.107.306-.183.435-.227.13-.045.263-.067.4-.067.273 0 .466.098.579.294.155-.104.3-.18.438-.225.137-.046.278-.069.424-.069.213 0 .377.06.495.179.117.12.175.286.175.5v1.618c0 .04-.008.069-.025.087-.017.019-.046.027-.089.027h-.438c-.04 0-.068-.008-.086-.027-.018-.018-.028-.047-.028-.087V10.15c0-.208-.092-.312-.278-.312-.164 0-.33.04-.497.119v1.664c0 .04-.008.069-.025.087-.017.019-.046.027-.09.027h-.437c-.04 0-.068-.008-.086-.027-.019-.018-.028-.047-.028-.087V10.15c0-.208-.093-.312-.278-.312-.17 0-.337.04-.502.123v1.66c0 .04-.008.069-.025.087-.017.019-.046.027-.089.027h-.438c-.039 0-.068-.008-.086-.027-.018-.018-.027-.047-.027-.087V9.508c0-.043.009-.073.027-.09.018-.017.047-.025.086-.025h.329c.07 0 .112.034.128.101zm4.387 1.16a1.81 1.81 0 0 1-.451-.05c.018.204.08.35.185.44.105.088.263.132.476.132.085 0 .168-.005.249-.016a3.08 3.08 0 0 0 .362-.078.143.143 0 0 1 .023-.002c.052 0 .078.035.078.105v.211c0 .049-.007.083-.02.103a.169.169 0 0 1-.08.053 1.953 1.953 0 0 1-.708.128c-.377 0-.666-.103-.868-.312-.203-.207-.304-.505-.304-.893 0-.398.104-.71.31-.935.207-.227.494-.34.862-.34.283 0 .504.069.664.206a.69.69 0 0 1 .24.55c0 .23-.087.403-.258.52-.172.119-.425.177-.76.177zm.064-.99c-.292 0-.46.18-.506.54.122.025.257.037.406.037.155 0 .267-.024.337-.071.07-.047.105-.12.105-.218 0-.193-.114-.289-.342-.289zm2.948 1.946a.21.21 0 0 1-.075-.011.119.119 0 0 1-.05-.037.274.274 0 0 1-.038-.071l-.777-2.04a1.863 1.863 0 0 1-.023-.063.162.162 0 0 1-.009-.05c0-.047.03-.07.091-.07h.454c.049 0 .084.01.107.028.023.018.04.049.052.092l.468 1.622.477-1.622a.175.175 0 0 1 .052-.092c.023-.018.058-.027.107-.027h.44c.061 0 .091.022.091.068a.16.16 0 0 1-.009.05l-.022.065-.777 2.039a.274.274 0 0 1-.039.07.122.122 0 0 1-.047.038.207.207 0 0 1-.078.01zm2.02-2.703a.393.393 0 0 1-.277-.097.338.338 0 0 1-.105-.26c0-.11.035-.198.105-.262a.393.393 0 0 1 .277-.096c.115 0 .207.032.277.096.07.064.104.151.104.261 0 .11-.034.197-.104.261a.393.393 0 0 1-.277.097zm-.218 2.703c-.04 0-.068-.01-.086-.028-.019-.018-.028-.047-.028-.087V9.507c0-.043.01-.072.028-.09.018-.016.047-.024.086-.024h.436c.042 0 .072.008.089.025.016.017.024.046.024.09v2.111c0 .04-.008.07-.024.087-.017.019-.047.028-.09.028zm1.948.05a.869.869 0 0 1-.513-.153.97.97 0 0 1-.334-.426 1.6 1.6 0 0 1-.116-.63c0-.38.09-.682.268-.91a.856.856 0 0 1 .709-.341.98.98 0 0 1 .622.206V8.458c0-.043.01-.073.027-.09.018-.016.047-.025.087-.025h.436c.042 0 .071.009.088.025.017.017.025.047.025.09v3.161c0 .04-.008.07-.025.087-.017.019-.046.028-.088.028h-.364a.135.135 0 0 1-.084-.023.137.137 0 0 1-.043-.078l-.027-.105a.958.958 0 0 1-.668.256zm.218-.504a.762.762 0 0 0 .418-.128v-1.21a.872.872 0 0 0-.45-.114c-.16 0-.28.06-.358.18-.08.121-.118.304-.118.548 0 .245.041.426.124.546.084.119.212.178.384.178zm2.588-.51c-.169 0-.315-.016-.44-.05.018.201.078.345.18.432.103.087.257.13.465.13.083 0 .164-.005.242-.016a2.997 2.997 0 0 0 .354-.076.135.135 0 0 1 .022-.002c.05 0 .075.035.075.103v.207c0 .048-.007.082-.02.101a.165.165 0 0 1-.077.052 1.895 1.895 0 0 1-.69.126c-.367 0-.65-.102-.846-.306-.197-.204-.296-.496-.296-.876 0-.39.1-.695.302-.917.202-.222.482-.333.84-.333.276 0 .492.068.647.203a.678.678 0 0 1 .234.539c0 .225-.084.395-.251.51-.168.115-.415.173-.74.173zm.063-.97c-.285 0-.45.176-.494.53.119.024.25.036.396.036.15 0 .26-.024.329-.07.068-.046.102-.117.102-.213 0-.19-.111-.284-.333-.284zm2.442 2.003c-.36 0-.642-.11-.845-.328-.203-.218-.304-.523-.304-.914 0-.388.101-.691.304-.91.203-.218.485-.327.845-.327s.642.109.845.327c.203.219.304.522.304.91 0 .39-.101.696-.304.914-.203.218-.485.328-.845.328zm0-.514c.318 0 .477-.242.477-.728 0-.483-.16-.724-.477-.724-.318 0-.477.241-.477.724 0 .486.16.728.477.728zm-6.844 1.886c.405-.306.944-.408 1.39-.408.418 0 .756.09.828.185.15.2-.039 1.584-.775 2.244-.112.102-.22.047-.17-.087.166-.442.536-1.436.36-1.677-.175-.242-1.158-.115-1.6-.058-.068.008-.107-.02-.112-.061v-.023c.004-.036.03-.078.079-.115zm-10.184-.172a.105.105 0 0 1 .106-.091c.027 0 .057.009.089.028a11.778 11.778 0 0 0 6.194 1.772c1.52 0 3.19-.34 4.726-1.043.232-.105.426.164.2.346-1.371 1.09-3.359 1.67-5.07 1.67-2.397 0-4.557-.956-6.191-2.547a.173.173 0 0 1-.054-.097Z","youtubemusic":"M12 0C5.376 0 0 5.376 0 12s5.376 12 12 12 12-5.376 12-12S18.624 0 12 0zm0 19.104c-3.924 0-7.104-3.18-7.104-7.104S8.076 4.896 12 4.896s7.104 3.18 7.104 7.104-3.18 7.104-7.104 7.104zm0-13.332c-3.432 0-6.228 2.796-6.228 6.228S8.568 18.228 12 18.228s6.228-2.796 6.228-6.228S15.432 5.772 12 5.772zM9.684 15.54V8.46L15.816 12l-6.132 3.54z","googleplay":"M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z","googlechrome":"M12 0C8.21 0 4.831 1.757 2.632 4.501l3.953 6.848A5.454 5.454 0 0 1 12 6.545h10.691A12 12 0 0 0 12 0zM1.931 5.47A11.943 11.943 0 0 0 0 12c0 6.012 4.42 10.991 10.189 11.864l3.953-6.847a5.45 5.45 0 0 1-6.865-2.29zm13.342 2.166a5.446 5.446 0 0 1 1.45 7.09l.002.001h-.002l-5.344 9.257c.206.01.413.016.621.016 6.627 0 12-5.373 12-12 0-1.54-.29-3.011-.818-4.364zM12 16.364a4.364 4.364 0 1 1 0-8.728 4.364 4.364 0 0 1 0 8.728Z","vlcmediaplayer":"M12.0319 0c-.8823 0-1.0545.136-1.0545.136-.1738.056-.3556.255-.4105.43L9.683 3.3808c.4729.1729 1.3222.4266 2.2337.4266 1.0987 0 2.017-.3494 2.3763-.5075L13.4352.566c-.055-.1755-.237-.3707-.4067-.4374 0 0-.1142-.1286-.9966-.1286zm3.5645 7.455c-.3601.34-1.3276.9373-3.6797.9373-2.2929 0-3.189-.5678-3.5213-.9113l-1.3887 4.4227c.2272.3614 1.2539 1.5594 4.8847 1.5594 3.7569 0 4.8539-1.3467 5.0649-1.6737zm-8.5897 4.4487l-1.0025 3.1922H4.3428c-.2486 0-.5097.1932-.5826.4315l-2.334 7.6317a.3962.3962 0 0 0-.0169.1537c-.0008.0053-.002.0099-.002.016 0 .0839.0233.226.0233.226.0322.2456.2612.4452.5098.4452h20.1192c.2487 0 .4768-.1994.5098-.4453 0 0 .0234-.142.0234-.226a.0245.0245 0 0 0-.0025-.01.3201.3201 0 0 0 .0024-.0313.4096.4096 0 0 0-.019-.1282l-2.3339-7.6318c-.0729-.2383-.334-.4314-.5826-.4314h-1.6636l.2005.6391c-.2407.4854-1.4886 2.38-6.3027 2.38-4.6003 0-5.8288-1.73-6.1107-2.3072z"};
+const lg=(n,h,color='currentColor',w)=>LOGO[n]?`<svg viewBox="0 0 24 24" style="height:${h}px;width:${w||h}px" fill="${color}"><path d="${LOGO[n]}"/></svg>`:'';
+
+/* ── Язык: английский по умолчанию, клавиша L — русский (запоминается) ── */
+let lang=localStorage.getItem('lang')==='ru'?'ru':'en';
+const I18N={
+ en:{cont:'Continue',newRow:'New releases',allApps:'All apps',source:'Source',motion:'Motion smoothing',
+  psOn:'PlayStation 5 turned on',psHint:'OK switch · Back stay',blackout:'Screen off · sound keeps playing<br>any button turns it back on',
+  hint:'Arrows · Enter · Esc back · T theme · W wallpaper · M music · P PS5 turns on · G grid · R geometry check · L Русский',
+  off:'Off',ambOff:'Off',sleep:'Sleep timer',soundOnly:'Sound only',soundOnlySub:'Screen turns off',guestWifi:'Guest Wi‑Fi',
+  settings:'Settings',settingsSub:'TV',wifiTitle:'Guest Wi‑Fi',network:'Network',password:'Password',
+  bright:'Brightness',sat:'Saturation',ambAll:'All Ambilight settings',openSettings:'Opening TV settings',
+  motionSet:'Motion: ',switchTo:'Switching to ',openNative:'Opening the TV’s Ambilight menu',
+  musicOn:'Music playing',musicOff:'Music stopped',themeClean:'Theme: Clean',themeClassic:'Theme: Classic',
+  open:'Opening ',resume:(t,a)=>`Resuming “${t}” in ${a}`,openIn:(t,a)=>`Opening “${t}” in ${a}`,lang:'Language: English',
+  locale:'en-GB',left:m=>`${m} min left`,se:(a,b)=>`S${a} · E${b}`,movie:'Movie',airedYesterday:'aired yesterday',since:'out since 5 Dec',
+  newEp:'New episode',newSeason:'New season'},
+ ru:{cont:'Продолжить',newRow:'Новинки',allApps:'Все приложения',source:'Источник',motion:'Плавность картинки',
+  psOn:'PlayStation 5 включилась',psHint:'OK — переключить · Назад — остаться',blackout:'Экран выключен · звук играет<br>любая кнопка — включить',
+  hint:'Стрелки · Enter · Esc — назад · T — тема · W — обои · M — музыка · P — включить PS5 · G — сетка · R — проверка геометрии · L — English',
+  off:'Выкл',ambOff:'Выключен',sleep:'Таймер сна',soundOnly:'Только звук',soundOnlySub:'Экран выключится',guestWifi:'Wi‑Fi гостям',
+  settings:'Настройки',settingsSub:'Телевизор',wifiTitle:'Wi‑Fi для гостей',network:'Сеть',password:'Пароль',
+  bright:'Яркость',sat:'Насыщенность',ambAll:'Все настройки Ambilight',openSettings:'Открываю настройки телевизора',
+  motionSet:'Плавность: ',switchTo:'Переключаю на ',openNative:'Открываю родное меню Ambilight',
+  musicOn:'Музыка играет',musicOff:'Музыка остановлена',themeClean:'Тема: Чистая',themeClassic:'Тема: Классика',
+  open:'Открываю ',resume:(t,a)=>`Продолжаю «${t}» в «${a}»`,openIn:(t,a)=>`Открываю «${t}» в «${a}»`,lang:'Язык: русский',
+  locale:'ru-RU',left:m=>`осталось ${m} мин`,se:(a,b)=>`С${a} · Э${b}`,movie:'Фильм',airedYesterday:'вышла вчера',since:'с 5 декабря',
+  newEp:'Новая серия',newSeason:'Новый сезон'}};
+const tr=k=>I18N[lang][k];
+/* Текст по языку: [английский, русский] */
+const X=(en,ru)=>lang==='ru'?ru:en;
+
+/* ── Данные ── */
+let dock,grid,CONT,NEW,INPUTS,SLEEP,CATS,STY,MOTION,WX;
+/* Постеры: posters/posters.js (tools/fetch_posters.py, TMDB) кладёт window.POSTERS; без него — выдуманные названия и градиенты */
+function langData(){
+ dock=[
+ {name:'PlayStation 5',sub:X('HDMI 1 · on','HDMI 1 · включена'),ps5:true,toast:X('Switching to PlayStation 5','Переключаю на PlayStation 5')},
+ {name:X('Cinema','Кино'),sub:X('Continue: episode 6 · 23 min left','Продолжить: серия 6 · осталось 23 мин'),bg:'#121316',fg:'#ff9f1a',glyph:'reel',word:X('Cinema','Кино')},
+ {name:'SmartTube',sub:X('YouTube for Android TV','YouTube для Android TV'),img:'logos/smarttube.png'},
+ {name:'Spotify',sub:X('Music','Музыка'),bg:'#121212',fg:'#1ed760',logo:'spotify',word:'Spotify',wc:'#fff'},
+ {name:X('Media','Медиа'),sub:X('USB drive','USB-накопитель'),bg:'#4d4fd1',fg:'#fff',glyph:'folder',word:X('Media','Медиа')}];
+ grid=[
+ {name:'Netflix',bg:'#000',fg:'#e50914',logo:'netflix',word:'Netflix',wc:'#fff'},
+ {name:X('Kinopoisk','Кинопоиск'),bg:'#000',fg:'#ff5500',logo:'kinopoisk',word:X('Kinopoisk','Кинопоиск'),wc:'#fff'},
+ {name:'Twitch',bg:'#9146ff',fg:'#fff',logo:'twitch',word:'Twitch'},
+ {name:'Prime Video',bg:'#0f1a2b',fg:'#1a98ff',logo:'primevideo',lw:2.6},
+ {name:'YouTube Music',bg:'#0b0b0b',fg:'#ff0033',logo:'youtubemusic',word:'Music',wc:'#fff'},
+ {name:'Google Play',bg:'#fff',fg:'#01875f',logo:'googleplay',word:'Google Play',wc:'#3c4043'},
+ {name:'Chrome',bg:'#fff',fg:'#1a73e8',logo:'googlechrome',word:'Chrome',wc:'#3c4043'},
+ {name:'VLC',bg:'#ff8800',fg:'#fff',logo:'vlcmediaplayer',word:'VLC'},
+ {name:X('Files','Файлы'),bg:'#2b2d33',fg:'#fff',glyph:'folder',word:X('Files','Файлы')},
+ {name:X('Settings','Настройки'),bg:'#3a3b40',fg:'#fff',glyph:'gear',word:X('Settings','Настройки')}];
+ /* «Продолжить» и новинки: в Android — TvContract.WatchNextPrograms и PreviewPrograms (разрешение READ_TV_LISTINGS).
+    Состояние карточек (серия, сколько осталось, метки) выдумано; названия и картинки — из posters.js, если он есть. */
+ const T=tr('se'), Lf=tr('left');
+ const STATE=[
+  {s:T(2,6)+' · '+Lf(23),p:.62},
+  {s:T(1,4)+' · '+tr('airedYesterday'),badge:tr('newEp')},
+  {s:tr('movie')+' · '+Lf(48),p:.4,movie:true},
+  {s:T(3,1)+' · '+tr('since'),badge:tr('newSeason')},
+  {s:T(1,8)+' · '+Lf(12),p:.86}];
+ const GRAD=[['#2f5a78','#0b1520'],['#7a4a2c','#140b07'],['#4c3478','#0e0a18'],['#22604c','#06120e'],['#6a6232','#12110a']];
+ const FAKE=X(['North Wind','Quiet Harbour','City of Lights','Last Flight','Salt'],['Северный ветер','Тихая гавань','Город огней','Последний рейс','Соль']);
+ const P=window.POSTERS;
+ CONT=STATE.map((st,i)=>{
+  const real=P&&P.cont&&P.cont[i];
+  const s=real&&real.type==='movie'?tr('movie')+' · '+Lf(48):real&&st.movie?T(1,3)+' · '+Lf(48):st.s;
+  return {...st,s,t:real?real.title[lang]||real.title.en:FAKE[i],g:GRAD[i],img:real?real.img:null};
+ });
+ const NEWG=[['#7b2d26','#120606'],['#145a66','#03100f'],['#3d4a5c','#0a0c10'],['#8a7a6a','#141210'],['#9a8f86','#1a1715'],['#4a5a3a','#0c0f08'],
+  ['#8a3a1a','#120804'],['#3a5a7a','#081018'],['#2a2a30','#08080a'],['#b0402a','#1a0804'],['#2f5a78','#0b1520'],['#5a4a6a','#0e0a12']];
+ const NEWT=X(['Reflection','Depth','Haunted House','The Look','Tangle','The Cup','Blade','Fjord','Time','Fighter','North Wind','Silence'],
+  ['Отражение','Глубина','Призрачный дом','Взгляд','Сплетение','Кубок','Лезвие','Фьорд','Время','Боец','Северный ветер','Тишина']);
+ NEW=NEWG.map((g,i)=>{const real=P&&P.new&&P.new[i];return {t:real?real.title[lang]||real.title.en:NEWT[i],g,img:real?real.img:null}});
+ INPUTS=[{name:'PlayStation 5',tag:'HDMI 1',ps:true},{name:'HDMI 2',tag:''},{name:'HDMI 3',tag:''},{name:'HDMI 4',tag:'eARC'},{name:X('Antenna','Антенна'),tag:'',ant:true}];
+ SLEEP=[tr('off'),X('30 min','30 мин'),X('60 min','60 мин'),X('90 min','90 мин')];
+ /* Ambilight: те же стили, что в родном меню Philips. Стили — ровно те, что отдаёт меню этого телевизора (JointSpace):
+    по видео 1–5, по звуку 101/103/107 (названия звуковых — догадка), цвет 201/202/203/207/208 */
+ CATS=X(['Video','Audio','Colour'],['Видео','Звук','Цвет']);
+ STY=[
+  X(['Standard','Natural','Sports','Vivid','Game'],['Стандартный','Естественный','Спорт','Яркий','Игра']).map(n=>[n]),
+  X(['Lumina','Retro','Party'],['Lumina','Ретро','Вечеринка']).map(n=>[n]),
+  X(['Hot lava','Deep water','Fresh nature','Warm white','Custom colour'],['Лава','Вода','Природа','Тёплый белый','Свой цвет'])
+   .map((n,i)=>[n,['#ff4a1c','#1e5eff','#2fbf71','#ffd7a8','conic-gradient(red,yellow,lime,cyan,blue,magenta,red)'][i]])];
+ /* Плавность — «Стили движения» Philips: телевизор досчитывает промежуточные кадры, 30 к/с выглядят как 60.
+    JointSpace: пункт motion_style, 0 Выкл, 3 Стандарт, 4 Плавно. Не работает при стиле изображения «Игра». */
+ MOTION=X([['Off','No frame interpolation, lowest latency'],['Standard','Moderate interpolation: 30 fps looks smoother'],['Smooth','30 fps close to 60, more latency']],
+  [['Выкл','Без досчёта кадров, задержка меньше всего'],['Стандарт','Умеренный досчёт: 30 к/с плавнее'],['Плавно','30 к/с почти как 60, задержка больше']]);
+ /* Погода на улице и прогноз (заглушка; в Android — Open-Meteo раз в 30 мин, без ключа) */
+ WX={out:{t:-1,txt:X('Overcast','Облачно')},fc:[{w:X('this evening','вечером'),t:-4},{w:X('tomorrow','завтра'),t:2,txt:X('rain','дождь')}]};
+ document.documentElement.lang=lang;
+ document.querySelectorAll('[data-t]').forEach(e=>{if(e.hasAttribute('data-html'))e.innerHTML=tr(e.dataset.t);else e.textContent=tr(e.dataset.t)});
+}
+langData();
+
+/* Обои нарисованы кодом (tools/make_wallpapers.py) */
+const WALLS=['graphite','ember'];   /* понравились серый и тёмно-рыжий; остальные шли полосами */
+/* Сейчас играет: то, что лаунчер прочтёт из активного медиасеанса (MediaSessionManager), без сети */
+const NP={on:true,playing:true,title:'Midnight City',artist:'M83'};
+const GUEST={ssid:'Guest',pass:'example-password'};
+/* как сейчас на телевизоре: по видео «Яркий», яркость 10 из 10, насыщенность +2 (шкала −2…+2) */
+const A={on:true,cat:0,sty:[3,0,0],bright:10,sat:2};
+const RANGE={bright:[0,10],sat:[-2,2]};
+const fmt=(a,v)=>a==='sat'&&v>0?'+'+v:String(v).replace('-','−');
+const S={input:0,sleep:0,wall:0,motion:1};
+
+const deg=v=>(v>0?'+':'')+String(v).replace('.',lang==='ru'?',':'.').replace('-','−')+'°';
+function drawWx(){$('wx').innerHTML=`${ic('cloud',1.5)}<b>${deg(WX.out.t)}</b>${WX.out.txt}`+
+ WX.fc.map(f=>`<span class="fc">· ${f.w} ${deg(f.t)}${f.txt?', '+f.txt:''}</span>`).join('')}
+
+/* Темы: «Классика» — v10, «Чистая» — мельче и тише. Цифры прокрутки — из раскладки темы */
+const THEMES={
+ classic:{cols:5,scroll:520,pitch:264,k:1},
+ clean:{cols:6,scroll:544,pitch:208,k:.75}};
+let theme=localStorage.getItem('theme')||'clean', TH=THEMES[theme];
+function applyTheme(){
+ TH=THEMES[theme];$('stage').classList.toggle('clean',theme==='clean');localStorage.setItem('theme',theme);
+ drawTiles();drawCards();layout();
+}
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ── Плитки ── */
+function faceOf(a){
+ const k=TH.k, px=v=>Math.round(v*k);
+ if(a.ps5) return `<div class="face" style="background:radial-gradient(120% 120% at 20% 0%,#1d6fe6 0%,#0a49b0 40%,#032a6e 100%)">${lg('playstation5',px(96),'#fff',px(150))}<span class="chip">HDMI 1</span></div>`;
+ if(a.img) return `<div class="face" style="background-image:url(${a.img})"></div>`;
+ const mark=a.logo?lg(a.logo,px(a.lw?112:52),a.fg):ic(a.glyph,1.7);
+ return `<div class="face" style="background:${a.bg};color:${a.fg}">${a.glyph?`<span style="width:${px(48)}px;height:${px(48)}px;display:block">${mark}</span>`:mark}${a.word?`<span class="word" style="color:${a.wc||a.fg}">${a.word}</span>`:''}</div>`;
+}
+function drawCards(){
+ /* настоящая картинка (posters.js) или градиент-заглушка; у картинки снизу затемнение под полосу просмотра */
+ const art=(c,inner)=>c.img
+  ?`<div class="art img" style="background-image:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.55)),url(${c.img})">${inner}</div>`
+  :`<div class="art" style="background:radial-gradient(120% 90% at 25% 15%,${c.g[0]} 0%,transparent 65%),linear-gradient(160deg,${c.g[0]}66,${c.g[1]})">${inner}</div>`;
+ $('contTrack').innerHTML=CONT.map(c=>`<div class="card wide">${art(c,(c.badge?`<span class="bd">${c.badge}</span>`:'')+(c.p?`<span class="pr"><i style="width:${c.p*100}%"></i></span>`:''))}<div class="ct"><b>${c.t}</b><span>${c.s}</span></div></div>`).join('');
+ $('newTrack').innerHTML=NEW.map(c=>`<div class="card poster">${art(c,c.img?'':`<span class="pt">${c.t}</span>`)}</div>`).join('');
+}
+/* Раскладка полос: считается из переменных темы, поэтому одинаково работает в обеих */
+const L={};
+function layout(){
+ const st=$('stage'), cs=getComputedStyle(st), v=n=>parseFloat(cs.getPropertyValue(n));
+ const tileW=v('--tile-w'),tileH=v('--tile-h'),gap=v('--gap'),pad=v('--dock-pad'),safe=v('--safe-x'),SG=v('--sec-gap');
+ const W=1920-2*(safe+pad), pw=Math.floor((W-8*gap)/9), ph=Math.round(pw*1.5), H2=40;
+ st.style.setProperty('--pw',pw+'px');st.style.setProperty('--ph',ph+'px');
+ let y=v('--dock-top')+tileH+2*pad+SG;
+ L.cont=y;$('sec_cont').style.top=y+'px';y+=H2+tileH+12+48+SG;
+ L.new=y;$('sec_new').style.top=y+'px';y+=H2+ph+SG;
+ L.apps=y;$('sec_apps').style.top=y+'px';
+ Object.assign(L,{tileW,gap,pw,W,pitch:tileH+v('--grid-row-gap'),cols:v('--cols'),anchor:v('--safe-y')});
+}
+/* сдвиг полосы: фокус не уходит дальше предпоследней видимой карточки */
+function trackX(n,i,w){const per=Math.floor((L.W+L.gap)/(w+L.gap));return clamp(i-per+2,0,Math.max(0,n-per))*(w+L.gap)}
+function drawTiles(){
+ $('dock').innerHTML=dock.map(a=>`<div class="tile">${faceOf(a)}</div>`).join('');
+ $('grid').innerHTML=grid.map(a=>`<div class="tile">${faceOf(a)}<span class="cap">${a.name}</span></div>`).join('');
+}
+
+/* ── Капсула и пункт управления ── */
+const styName=()=>STY[A.cat][A.sty[A.cat]][0];
+const ambColor=()=>{if(!A.on)return 'rgba(255,255,255,.4)';if(A.cat===2&&A.sty[2]<5)return STY[2][A.sty[2]][1];return '#ffc46b'};
+const inIcon=(x,h)=>x.ps?lg('playstation',h):ic(x.ant?'ant':'hdmi');
+function drawCapsule(){
+ const cur=INPUTS[S.input];
+ $('capsule').innerHTML=`<span class="ci">${cur.ps?lg('playstation',24):ic('hdmi')}${cur.ps?'PS5':cur.name}</span><span class="div"></span><span class="ci"><span style="color:${ambColor()}">${ic('bulb')}</span>${A.on?styName():tr('off')}</span>`;
+}
+function drawNP(){
+ const e=$('np');e.classList.toggle('off',!NP.on);
+ e.innerHTML=`<span class="ci">${lg('spotify',20,'#1ed760')}<span class="tr">${NP.title} <span class="ar">· ${NP.artist}</span></span>${ic(NP.playing?'pause':'play',2,'pp')}</span>`;
+}
+/* Макет QR: узоры привязки настоящие, середина — псевдослучайная. В Android код соберёт ZXing из строки WIFI:T:WPA;S:…;P:…;; */
+function qrMock(){
+ const N=25,m=[];let r=7;
+ for(let y=0;y<N;y++){m[y]=[];for(let x=0;x<N;x++){r=(r*1103515245+12345)%2147483648;m[y][x]=(r>>16)&1}}
+ const fin=(ox,oy)=>{for(let y=-1;y<8;y++)for(let x=-1;x<8;x++){const X=ox+x,Y=oy+y;if(X<0||Y<0||X>=N||Y>=N)continue;
+  const d=Math.max(Math.abs(x-3),Math.abs(y-3));m[Y][X]=(d===3||d<=1)?1:0}};
+ fin(0,0);fin(N-7,0);fin(0,N-7);
+ for(let i=8;i<N-8;i++){m[6][i]=m[i][6]=(i+1)%2}
+ let d='';for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(m[y][x])d+=`M${x+3} ${y+3}h1v1h-1z`;
+ return `<svg viewBox="0 0 ${N+6} ${N+6}" shape-rendering="crispEdges"><rect width="${N+6}" height="${N+6}" fill="#fff"/><path d="${d}" fill="#111"/></svg>`;
+}
+function buildWifi(){
+ $('pg_wifi').innerHTML=`<div class="wq"><div class="qr">${qrMock()}</div>
+   <div class="wt"><div class="wh">${tr('wifiTitle')}</div><dl><dt>${tr('network')}</dt><dd>${GUEST.ssid}</dd><dt>${tr('password')}</dt><dd>${GUEST.pass}</dd></dl></div></div>`;
+}
+const MODS=['src','amb','sleep','screen','wifi','set'];
+function drawRoot(){
+ const cur=INPUTS[S.input], chev=ic('right',2,'chev');
+ const m=(icon,t,s,more)=>`<div class="mod foc"><div class="top">${icon}${more?chev:''}</div><div><div class="t">${t}</div><div class="s">${s}</div></div></div>`;
+ $('mods').innerHTML=
+  m(inIcon(cur,theme==='clean'?26:32),tr('source'),cur.name,1)+
+  m(`<span style="color:${ambColor()}">${ic('bulb')}</span>`,'Ambilight',A.on?styName():tr('ambOff'),1)+
+  m(ic('moon'),tr('sleep'),SLEEP[S.sleep])+
+  m(ic('screenoff'),tr('soundOnly'),tr('soundOnlySub'))+
+  m(ic('wifi'),tr('guestWifi'),GUEST.ssid,1)+
+  m(ic('gear'),tr('settings'),tr('settingsSub'));
+ $('motSeg').innerHTML=MOTION.map((m,i)=>`<span class="foc${i===S.motion?' on':''}">${m[0]}</span>`).join('');
+ $('motNote').textContent=MOTION[S.motion][1];
+ $('inRows').innerHTML=INPUTS.map((x,i)=>`<div class="row foc">${inIcon(x,28)}<span class="lab">${x.name}</span><span class="val">${x.tag}</span>${i===S.input?ic('check',2.2,'ck'):''}</div>`).join('');
+}
+
+/* Панель Ambilight строится один раз, дальше только обновляется —
+   поэтому переключатели и ползунки анимируются, а не перескакивают */
+function buildAmb(){
+ const arr=s=>`${ic('left',2,'arr')}${s}${ic('right',2,'arr')}`;
+ const slider=(a,t)=>`<div class="row foc" data-c="0" data-a="${a}"><span class="lab">${t}</span><span class="val"><span class="bar"><i></i><b></b></span><span class="num"></span></span></div>`;
+ $('pg_amb').innerHTML=
+  `<div class="row fill foc" data-c="0" data-a="power"><span class="lab b">Ambilight</span><span class="sw"></span></div>
+   <div id="ambRest">
+    <div class="seg mt16">${CATS.map((c,i)=>`<span class="foc" data-c="${i}" data-a="cat">${c}</span>`).join('')}</div>
+    <div class="styles mt8" id="styGrid"></div>
+    <div class="mt16"></div>
+    ${slider('bright',tr('bright'))}${slider('sat',tr('sat'))}
+    <div class="row foc" data-c="0" data-a="native"><span class="lab">${tr('ambAll')}</span>${ic('right',2,'chev')}</div>
+   </div>`;
+}
+function syncAmb(){
+ const pg=$('pg_amb'), q=s=>pg.querySelector(s);
+ q('[data-a=power] .sw').classList.toggle('on',A.on);
+ $('ambRest').classList.toggle('dim',!A.on);
+ pg.querySelectorAll('.seg span').forEach((e,i)=>e.classList.toggle('on',i===A.cat));
+ const g=$('styGrid');
+ if(g.dataset.cat!==String(A.cat)){g.dataset.cat=A.cat;
+  g.innerHTML=STY[A.cat].map((s,i)=>`<div class="sc foc" data-c="${i%2}" data-a="sty" data-i="${i}">${s[1]?`<i style="background:${s[1]}"></i>`:''}<span class="lab">${s[0]}</span>${ic('check',2.4,'ck')}</div>`).join('')}
+ g.querySelectorAll('.sc').forEach((e,i)=>e.classList.toggle('on',i===A.sty[A.cat]));
+ for(const a of ['bright','sat']){const r=q(`[data-a=${a}]`),[lo,hi]=RANGE[a],p=(A[a]-lo)/(hi-lo)*100+'%';
+  r.querySelector('.bar i').style.width=p;r.querySelector('.bar b').style.left=p;r.querySelector('.num').textContent=fmt(a,A[a])}
+ let r=-1;pg.querySelectorAll('.foc').forEach(e=>{if(e.dataset.c==='0')r++;e.dataset.r=r});
+}
+function redraw(){drawNP();drawCapsule();drawRoot();syncAmb()}
+
+/* ── Заголовок над доком ── */
+let shown=null,shownIdx=0;
+function setShelf(a,idx){
+ if(a===shown)return;
+ const sh=$('shelf'), dir=shown?Math.sign(idx-shownIdx):0;
+ sh.querySelectorAll('.sl:not(.out)').forEach(o=>{o.style.setProperty('--dx',(-dir*16)+'px');o.classList.add('out');setTimeout(()=>o.remove(),200)});
+ const n=document.createElement('div');n.className='sl'+(dir?' in':'');n.style.setProperty('--dx',(dir*16)+'px');
+ n.innerHTML=`<h1>${a.name}</h1><p>${a.sub}</p>`;sh.appendChild(n);
+ n.offsetWidth;n.classList.remove('in');
+ shown=a;shownIdx=idx;
+}
+
+/* ── Навигация ── */
+let zone='dock',di=0,gi=0,ci=0,ni=0,cc=null,wasOpen=false,mi=0,row=0,mc=1,ar=0,ac=0,capi=1,psOn=false;
+const PAGES=['root','inp','amb','wifi'], DEPTH={root:0,inp:1,amb:1,wifi:1};
+const focRows=()=>{const m=[];$('pg_amb').querySelectorAll('.foc').forEach(e=>{(m[+e.dataset.r]=m[+e.dataset.r]||[]).push(e)});return m};
+const back=k=>k==='Escape'||k==='Backspace';
+function render(){
+ const st=$('stage'), panel=$('cc');
+ if(cc){const h=$('pg_'+cc).offsetHeight+'px';
+  if(!wasOpen){panel.style.transition='none';panel.style.height=h;panel.offsetHeight;panel.style.transition=''}else panel.style.height=h;
+  PAGES.forEach(p=>{const e=$('pg_'+p);e.classList.toggle('on',p===cc);e.classList.toggle('before',DEPTH[p]<DEPTH[cc]);e.classList.toggle('after',p!==cc&&DEPTH[p]>=DEPTH[cc])})}
+ wasOpen=!!cc;
+ st.classList.toggle('cc-open',!!cc);
+ if(!NP.on)capi=1;
+ $('capsule').classList.toggle('f',zone==='cap'&&!cc&&capi===1);
+ $('np').classList.toggle('f',zone==='cap'&&!cc&&capi===0);
+ [...$('dock').children].forEach((e,i)=>e.classList.toggle('f',zone==='dock'&&!cc&&i===di));
+ [...$('grid').children].forEach((e,i)=>e.classList.toggle('f',zone==='grid'&&!cc&&i===gi));
+ [...$('contTrack').children].forEach((e,i)=>e.classList.toggle('f',zone==='cont'&&!cc&&i===ci));
+ [...$('newTrack').children].forEach((e,i)=>e.classList.toggle('f',zone==='new'&&!cc&&i===ni));
+ $('contTrack').style.transform=`translateX(${-trackX(CONT.length,ci,L.tileW)}px)`;
+ $('newTrack').style.transform=`translateX(${-trackX(NEW.length,ni,L.pw)}px)`;
+ setShelf(dock[di],di);
+ const g=['cont','new','grid'].includes(zone);
+ st.classList.toggle('below',g);
+ $('shelf').style.opacity=g?0:1;$('hdr').style.opacity=g?0:1;
+ const top=zone==='cont'?L.cont:zone==='new'?L.new:zone==='grid'?L.apps+Math.floor(gi/L.cols)*L.pitch:0;
+ $('scroller').style.transform=g?`translateY(${-(top-L.anchor)}px)`:'none';
+ $('psb').classList.toggle('on',psOn);
+ document.querySelectorAll('#cc .foc').forEach(e=>e.classList.remove('f'));
+ if(cc==='root')$('mods').children[mi].classList.add('f');
+ if(cc==='inp')(row<INPUTS.length?$('inRows').children[row]:$('motSeg').children[mc]).classList.add('f');
+ if(cc==='amb'){const rows=focRows();ar=clamp(ar,0,rows.length-1);ac=clamp(ac,0,rows[ar].length-1);rows[ar][ac].classList.add('f')}
+}
+let psT;
+let tt;function toast(s){const e=$('toast');e.textContent=s;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),1700)}
+
+function keyRoot(k){
+ if(back(k)){cc=null;zone='cap';return}
+ if(k==='ArrowLeft'&&mi%2)mi--;
+ if(k==='ArrowRight'&&!(mi%2))mi++;
+ if(k==='ArrowUp'&&mi>1)mi-=2;
+ if(k==='ArrowDown'&&mi<MODS.length-2)mi+=2;
+ if(k!=='Enter')return;
+ const m=MODS[mi];
+ if(m==='src'){cc='inp';row=S.input}
+ else if(m==='amb'){cc='amb';ar=0;ac=0}
+ else if(m==='sleep'){S.sleep=(S.sleep+1)%SLEEP.length;redraw()}
+ else if(m==='screen'){cc=null;zone='cap';screenOff(true)}
+ else if(m==='wifi'){cc='wifi'}
+ else toast(tr('openSettings'));
+}
+function keyWifi(k){if(back(k)||k==='Enter')cc='root'}
+let soT;function screenOff(on){const b=$('blackout');b.classList.toggle('on',on);b.classList.remove('quiet');clearTimeout(soT);if(on)soT=setTimeout(()=>b.classList.add('quiet'),8000)}
+function keyIn(k){
+ if(back(k)){cc='root';return}
+ const seg=row===INPUTS.length;
+ if(k==='ArrowUp')row=Math.max(0,row-1);
+ if(k==='ArrowDown'&&!seg){row++;if(row===INPUTS.length)mc=S.motion}
+ if(seg&&k==='ArrowLeft')mc=Math.max(0,mc-1);
+ if(seg&&k==='ArrowRight')mc=Math.min(MOTION.length-1,mc+1);
+ if(k==='Enter'&&seg){S.motion=mc;redraw();toast(tr('motionSet')+MOTION[mc][0])}
+ else if(k==='Enter'){S.input=row;redraw();toast(tr('switchTo')+INPUTS[row].name);cc=null;zone='dock'}
+}
+function keyAmb(k){
+ if(back(k)){cc='root';return}
+ const rows=focRows(), el=rows[ar][ac], act=el.dataset.a, d=k==='ArrowRight'?1:k==='ArrowLeft'?-1:0;
+ if(d&&(act==='bright'||act==='sat')){A[act]=clamp(A[act]+d,...RANGE[act]);syncAmb();return}
+ if(d){ac=clamp(ac+d,0,rows[ar].length-1);return}
+ const maxR=A.on?rows.length-1:0;
+ if(k==='ArrowUp'&&ar>0){ar--;ac=rows[ar][0].dataset.a==='cat'?A.cat:Math.min(ac,rows[ar].length-1)}
+ if(k==='ArrowDown'&&ar<maxR){ar++;ac=Math.min(act==='cat'?Math.min(ac,1):ac,rows[ar].length-1)}
+ if(k==='Enter'){
+  if(act==='power')A.on=!A.on;
+  if(act==='cat')A.cat=+el.dataset.c;
+  if(act==='sty')A.sty[A.cat]=+el.dataset.i;
+  if(act==='native'){toast(tr('openNative'));cc=null;zone='cap'}
+  redraw();
+ }
+}
+document.addEventListener('keydown',e=>{
+ const k=e.key;
+ if($('blackout').classList.contains('on')){e.preventDefault();screenOff(false);return}
+ if(k.length===1&&'gGпП'.includes(k)){$('guides').classList.toggle('on');return}
+ if(k.length===1&&'mMьЬ'.includes(k)){NP.on=!NP.on;redraw();render();toast(NP.on?tr('musicOn'):tr('musicOff'));return}
+ if(k.length===1&&'pPзЗ'.includes(k)){psOn=true;render();clearTimeout(psT);psT=setTimeout(()=>{psOn=false;render()},10000);return}
+ if(k.length===1&&'lLдД'.includes(k)){lang=lang==='en'?'ru':'en';localStorage.setItem('lang',lang);langData();shown=null;drawTiles();drawCards();layout();drawWx();buildAmb();buildWifi();redraw();clock();render();toast(tr('lang'));return}
+ if(k.length===1&&'wWцЦ'.includes(k)){S.wall=(S.wall+1)%WALLS.length;setWall();return}
+ if(k.length===1&&'tTеЕ'.includes(k)){theme=theme==='clean'?'classic':'clean';gi=Math.min(gi,grid.length-1);applyTheme();redraw();render();toast(theme==='clean'?tr('themeClean'):tr('themeClassic'));return}
+ if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','Backspace'].includes(k))return;
+ e.preventDefault();
+ if(psOn){psOn=false;clearTimeout(psT);if(k==='Enter'){S.input=0;redraw();toast(tr('switchTo')+'PlayStation 5')}render();return}
+ if(cc==='root')keyRoot(k); else if(cc==='inp')keyIn(k); else if(cc==='amb')keyAmb(k); else if(cc==='wifi')keyWifi(k);
+ else if(zone==='cap'){
+  if(k==='ArrowDown')zone='dock';
+  if(k==='ArrowLeft'&&NP.on)capi=0;
+  if(k==='ArrowRight')capi=1;
+  if(k==='Enter'){if(capi===1){cc='root';mi=0}else{NP.playing=!NP.playing;drawNP()}}
+ }
+ else if(zone==='dock'){
+  if(k==='ArrowLeft')di=Math.max(0,di-1);
+  if(k==='ArrowRight')di=Math.min(dock.length-1,di+1);
+  if(k==='ArrowUp')zone='cap';
+  if(k==='ArrowDown'){zone='cont';ci=Math.min(di,CONT.length-1)}
+  if(k==='Enter')toast(dock[di].toast||(tr('open')+dock[di].name));
+ }
+ else if(zone==='cont'){
+  if(k==='ArrowLeft')ci=Math.max(0,ci-1);
+  if(k==='ArrowRight')ci=Math.min(CONT.length-1,ci+1);
+  if(k==='ArrowUp'){zone='dock';di=Math.min(ci,dock.length-1)}
+  if(k==='ArrowDown'){zone='new';ni=Math.round(ci*(L.tileW+L.gap)/(L.pw+L.gap))}
+  if(back(k))zone='dock';
+  if(k==='Enter')toast(tr('resume')(CONT[ci].t,dock[1].name));
+ }
+ else if(zone==='new'){
+  if(k==='ArrowLeft')ni=Math.max(0,ni-1);
+  if(k==='ArrowRight')ni=Math.min(NEW.length-1,ni+1);
+  if(k==='ArrowUp'){zone='cont';ci=clamp(Math.round(ni*(L.pw+L.gap)/(L.tileW+L.gap)),0,CONT.length-1)}
+  if(k==='ArrowDown'){zone='grid';gi=clamp(Math.round(ni*(L.pw+L.gap)/(L.tileW+L.gap)),0,Math.min(TH.cols,grid.length)-1)}
+  if(back(k))zone='dock';
+  if(k==='Enter')toast(tr('openIn')(NEW[ni].t,dock[1].name));
+ }
+ else{
+  const C=TH.cols, c=gi%C;
+  if(k==='ArrowLeft'&&c>0)gi--;
+  if(k==='ArrowRight'&&c<C-1&&gi<grid.length-1)gi++;
+  if(k==='ArrowDown'&&gi+C<grid.length)gi+=C;
+  if(k==='ArrowUp'){if(gi<C){zone='new';ni=clamp(Math.round(c*(L.tileW+L.gap)/(L.pw+L.gap)),0,NEW.length-1)}else gi-=C}
+  if(k==='Escape'||k==='Backspace')zone='dock';
+  if(k==='Enter')toast(tr('open')+grid[gi].name);
+ }
+ render();
+});
+function setWall(){const w=WALLS[S.wall];$('wall').style.backgroundImage=w?`url(wallpapers/${w}.jpg)`:'none'}
+function clock(){const d=new Date();$('time').textContent=d.toLocaleTimeString(tr('locale'),{hour:'2-digit',minute:'2-digit',hour12:false});
+ const ds=d.toLocaleDateString(tr('locale'),{weekday:'long',day:'numeric',month:'long'});$('date').textContent=ds[0].toUpperCase()+ds.slice(1)}
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);$('stage').style.transform=`scale(${s})`}
+addEventListener('resize',fit);fit();clock();setInterval(clock,10000);setWall();
+$('psb').querySelector('.pl').innerHTML=lg('playstation',32,'#fff');
+applyTheme();drawWx();buildAmb();buildWifi();redraw();render();
+setTimeout(()=>$('hint').style.opacity=0,6000);
+</script>
+<script src="audit.js"></script>
+</body>
+</html>

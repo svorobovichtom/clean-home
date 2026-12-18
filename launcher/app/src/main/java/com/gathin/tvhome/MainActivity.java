@@ -145,6 +145,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private RecyclerView grid;
     private FrameLayout root;
     private WallpaperPlayer wallpaperPlayer;
+    /** Чистый главный экран поверх старого (CleanHome.enabled), или null. */
+    private CleanHome clean;
     private GlassView glass;
     private View ambient;
     private TextView heroName;
@@ -478,7 +480,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         settingsKeycodes = cfg.settingsKeycodes;
         settingsKeyPanel = cfg.settingsKeyPanel;
         settingsKeyClearTask = cfg.settingsKeyClearTask;
-        COLUMNS = cfg.columns;
+        // Чистый экран: плитки 256 при шести в ряд, а в доке шестой стоит PS5 — приложениям остаётся пять мест.
+        COLUMNS = CleanHome.enabled(this) ? CleanHome.DOCK_APPS : cfg.columns;
         animations = cfg.animations;
         advancedEffects = cfg.animations && cfg.advancedEffects;
         reducedMotion = cfg.reducedMotion;
@@ -990,6 +993,46 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (savedInstanceState == null && !openLauncherSettingsIfAsked(getIntent()) && !openLibraryIfAsked(getIntent())) {
             openInputsIfAsked(getIntent());
         }
+        if (CleanHome.enabled(this)) {
+            clean = new CleanHome(this, adapter, new CleanHome.Host() {
+                @Override public void openLauncherSettings() {
+                    startActivityForResult(new Intent(MainActivity.this, LauncherSettingsActivity.class),
+                            LAUNCHER_SETTINGS_REQUEST);
+                }
+                @Override public void openInput(String inputId) { MainActivity.this.openInput(inputId); }
+                @Override public void openLiveTv() {
+                    Intent live = liveTvIntent();
+                    if (live != null) open(live);
+                }
+                @Override public boolean beginMove(String key) {
+                    if (reordering || !beginReorder()) return false;
+                    int at = adapter.positionOf(key);   // beginReorder can rebuild the tiles
+                    if (at < 0 || at >= adapter.movableCount()) {
+                        endReorder();
+                        return false;
+                    }
+                    pickUp(at);
+                    return true;
+                }
+                @Override public void moveTo(int position) { moveCarriedTo(position); }
+                @Override public void endMove() { endReorder(); }
+                @Override public boolean isMoving() { return reordering && movingKey != null; }
+            });
+            root.addView(clean, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            hideUnderClean();
+        }
+    }
+
+    /** Старый экран остаётся работать под чистым (порядок, док, перезагрузка плиток), но не рисуется. */
+    private void hideUnderClean() {
+        if (clean == null) return;
+        for (int i = 0; i < root.getChildCount(); i++) {
+            View child = root.getChildAt(i);
+            if (child != clean) child.setVisibility(View.INVISIBLE);
+        }
+        clean.bringToFront();
+        clean.requestFocus();
     }
 
     /**
@@ -1076,6 +1119,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (openLibraryIfAsked(intent)) return;
         if (openInputsIfAsked(intent)) return;
         if (intent == null || !intent.hasCategory(Intent.CATEGORY_HOME)) return;
+        if (clean != null) clean.goHome();
         if (gameDay != null && !stopped) gameDay.read();
         grid.scrollToPosition(0);
         lastFocused = 0;
@@ -1137,6 +1181,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             default:
                 break;
         }
+        if (clean != null) clean.onResume();
         if (openLiveTvAfterBoot()) return;
         updateGreeting();
         updatePanel();
@@ -1158,6 +1203,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (gameDay != null) gameDay.start();
         sky.update();
         wallpaperPlayer.start();
+        if (clean != null) {
+            wallpaperPlayer.stop();   // старые обои не видны под чистым экраном
+            stopAmbientAnimation();
+            hideUnderClean();
+        }
         handler.postDelayed(minuteTick, MINUTE_MS);
         if (festive && lamp != null) {
             lamp.start();
@@ -1324,6 +1374,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onPause() {
         super.onPause();
+        if (clean != null) clean.onPause();
         resumed = false;
         inFront = false;
         // No UP reaches a paused Home, so a vendor-key hold it saw go down would still open its app later.
@@ -1411,6 +1462,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (clean != null) clean.onDestroy();
         ViewTreeObserver tree = getWindow().getDecorView().getViewTreeObserver();
         if (tree.isAlive()) tree.removeOnGlobalFocusChangeListener(glassFocusListener);
         RemoteKeys.release(this);
@@ -1472,6 +1524,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (resumed && event.getKeyCode() >= 1000 && RemoteKeys.handle(this, event, homeAppKeys.get(event.getKeyCode()),
                 homeHoldAppKeys.get(event.getKeyCode()))) return true;
         if (handleSettingsKey(event)) return true;
+        // The clean screen draws its own tiles, so a tile carried from it (hold OK there) is moved by its keys too.
+        if (clean != null && (!reordering || movingKey != null) && openPopup == null && cardPrompt == null
+                && clean.dispatchKey(event)) return true;
         if (holdOk(event)) return true;
         if (tileMenuEnabled && !reordering && openPopup == null && cardPrompt == null
                 && event.getKeyCode() == KeyEvent.KEYCODE_MENU) {
@@ -1727,6 +1782,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         if (fillDockLeavesSlots) reloadTiles();   // the empty dock slots left out while reordering come back
+    }
+
+    /** The clean screen's step for the carried tile (CleanHome works out the place from its own layout). */
+    private void moveCarriedTo(int to) {
+        int from = adapter.positionOf(movingKey);
+        if (from < 0 || to < 0 || to >= adapter.movableCount() || to == from) return;
+        adapter.move(from, to);
+        // The owner carries this tile: where it lands decides whether it is in the dock, not dock_apps (#499).
+        if (to < COLUMNS) dockInSession.add(movingKey);
+        else dockInSession.remove(movingKey);
     }
 
     /**
@@ -3414,6 +3479,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 ? new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "vnd.android.cursor.item/channel")
                 : new Intent(Intent.ACTION_VIEW, uri.buildUpon().scheme(inputUriScheme).build()))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        putCecAddress(view, inputId);
         // Aim it at the TV app first: apps installed later (a streaming app, a file manager) can claim the same
         // channel URI too, and with two or more handlers Android shows a chooser instead of the input (WhaleOS).
         if (!liveTvPkg.isEmpty()) {
@@ -3433,6 +3499,25 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         open(inputActionIntent().setDataAndType(uri, "vnd.android.cursor.item/channel"));
+    }
+
+    private static final java.util.regex.Pattern CEC_INPUT =
+            java.util.regex.Pattern.compile("/HDMI([0-9A-F]{4})([0-9A-F]{2})$");
+
+    /**
+     * A CEC device's input id ends in "HDMI" + physical address (4 hex) + device id (2 hex): Android builds it
+     * that way (TvInputInfo.Builder for an HdmiDeviceInfo; the PS5 on HDMI 1 is ".../HDMI100004"). Sent as
+     * PHYSICAL_ADDRESS / LOGICAL_ADDRESS, the Philips player passes them to the MediaTek HDMI input as tune
+     * params, and that calls deviceSelect, which wakes a device in standby. Without them the player only
+     * switches the port (Routing Change), and a sleeping PS5 stays asleep. Other players ignore the extras.
+     */
+    static void putCecAddress(Intent view, String inputId) {
+        java.util.regex.Matcher m = CEC_INPUT.matcher(inputId == null ? "" : inputId);
+        if (!m.find()) return;
+        int physical = Integer.parseInt(m.group(1), 16);
+        int logical = Integer.parseInt(m.group(2), 16);
+        if (physical == 0 || logical <= 0 || logical >= 15) return;
+        view.putExtra("PHYSICAL_ADDRESS", physical).putExtra("LOGICAL_ADDRESS", logical);
     }
 
     /** `input_action` as an intent: an explicit component when it reads "package/.Activity", else an action. */

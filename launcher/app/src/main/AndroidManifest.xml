@@ -7,6 +7,10 @@
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
+    <!-- Clean home (fork): outdoor weather from Open-Meteo, and the TV's own JointSpace API on 127.0.0.1. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Clean home: the Continue and new-release rows (CleanRows). Dangerous; granted with adb pm grant. -->
+    <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- Needed since Android 10 to read the Wi-Fi network name for the network pill. Never requested at
@@ -233,6 +237,22 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- Clean home, Now playing: an empty listener, only so MediaSessionManager.getActiveSessions works.
+             adb shell cmd notification allow_listener com.gathin.tvhome/.CleanNowPlaying -->
+        <service
+            android:name=".CleanNowPlaying"
+            android:exported="true"
+            android:label="@string/clean_now_playing"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <!-- Clean home: JointSpace key and guest Wi-Fi, from the adb shell only (ordinary apps lack DUMP). -->
+        <receiver
+            android:name=".CleanSecrets"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
         <receiver
             android:name=".GuardConfig"
             android:exported="true"

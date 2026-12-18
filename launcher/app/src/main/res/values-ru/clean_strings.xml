@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clean_home_state">Вид главного экрана: %1$s</string>
+    <string name="clean_home_clean">чистый</string>
+    <string name="clean_home_classic">обычный</string>
+    <string name="clean_now_playing">Сейчас играет</string>
+
+    <string name="clean_all_apps">Все приложения</string>
+    <string name="clean_continue">Продолжить</string>
+    <string name="clean_new_releases">Новинки</string>
+    <string name="clean_blackout">Экран выключен · звук играет\nлюбая кнопка — включить</string>
+    <string name="clean_move_hint">Стрелки — переставить · OK — готово</string>
+    <string name="clean_open_failed">Не получилось открыть</string>
+    <string name="clean_opened">Открывали %1$s</string>
+    <string name="clean_ps5_on">PlayStation 5 включилась</string>
+    <string name="clean_ps5_on_hint">OK — переключить · Назад — остаться</string>
+    <string name="clean_ps5_asleep">Спит — OK разбудит</string>
+    <string name="clean_ps5_awake">Включена</string>
+
+    <string name="clean_source">Источник</string>
+    <string name="clean_source_sub">HDMI и антенна</string>
+    <string name="clean_antenna">Антенна</string>
+    <string name="clean_off">Выкл</string>
+    <string name="clean_amb_off_short">Выключен</string>
+    <string name="clean_no_link">Нет связи</string>
+    <string name="clean_no_link_tv">Нет связи с телевизором</string>
+    <string name="clean_tv_menu">Меню телевизора</string>
+    <string name="clean_sleep">Таймер сна</string>
+    <string name="clean_minutes">%1$d мин</string>
+    <string name="clean_sound_only">Только звук</string>
+    <string name="clean_sound_only_sub">Экран выключится</string>
+    <string name="clean_guest_wifi">Wi‑Fi гостям</string>
+    <string name="clean_guest_wifi_title">WI‑FI ДЛЯ ГОСТЕЙ</string>
+    <string name="clean_not_set">Не настроено</string>
+    <string name="clean_settings">Настройки</string>
+    <string name="clean_settings_sub">Телевизор</string>
+    <string name="clean_network">Сеть</string>
+    <string name="clean_network_unset">не задана</string>
+    <string name="clean_password">Пароль</string>
+    <string name="clean_motion_title">Плавность картинки</string>
+    <string name="clean_motion_unavailable">Недоступно в стиле изображения «Игра» и «Монитор»</string>
+    <string name="clean_motion_custom">Сейчас свой стиль из меню телевизора</string>
+    <string name="clean_motion_set">Плавность: %1$s</string>
+    <string name="clean_need_key">Нужен ключ JointSpace</string>
+    <string name="clean_brightness">Яркость</string>
+    <string name="clean_saturation">Насыщенность</string>
+    <string name="clean_amb_all">Все настройки Ambilight</string>
+    <string name="clean_amb_on">Ambilight включён</string>
+    <string name="clean_amb_off">Ambilight выключен</string>
+    <string name="clean_tv_no_answer">Не получилось: телевизор не ответил</string>
+    <string name="clean_tv_silent">Телевизор не ответил</string>
+    <string name="clean_sleep_off">Таймер сна выключен</string>
+    <string name="clean_sleep_in">Выключится через %1$d мин</string>
+    <string name="clean_guest_unset">Сеть для гостей не задана</string>
+    <string name="clean_not_on_this_tv">Не открылось на этом телевизоре</string>
+
+    <string-array name="clean_amb_categories">
+        <item>Видео</item>
+        <item>Звук</item>
+        <item>Цвет</item>
+    </string-array>
+    <string-array name="clean_amb_video">
+        <item>Стандартный</item>
+        <item>Естественный</item>
+        <item>Спорт</item>
+        <item>Яркий</item>
+        <item>Игра</item>
+    </string-array>
+    <string-array name="clean_amb_audio">
+        <item>Lumina</item>
+        <item>Ретро</item>
+        <item>Вечеринка</item>
+    </string-array>
+    <string-array name="clean_amb_color">
+        <item>Лава</item>
+        <item>Вода</item>
+        <item>Природа</item>
+        <item>Тёплый белый</item>
+        <item>Свой цвет</item>
+    </string-array>
+    <string-array name="clean_motion">
+        <item>Выкл</item>
+        <item>Стандарт</item>
+        <item>Плавно</item>
+    </string-array>
+    <string-array name="clean_motion_notes">
+        <item>Без досчёта кадров, задержка меньше всего</item>
+        <item>Умеренный досчёт: 30 к/с плавнее</item>
+        <item>30 к/с почти как 60, задержка больше</item>
+    </string-array>
+
+    <string name="clean_season_episode">С%1$s · Э%2$s</string>
+    <string name="clean_episode">Серия %1$s</string>
+    <string name="clean_movie">Фильм</string>
+    <string name="clean_left">осталось %1$s</string>
+    <string name="clean_min">%1$d мин</string>
+    <string name="clean_h">%1$d ч</string>
+    <string name="clean_h_min">%1$d ч %2$d мин</string>
+    <string name="clean_next_episode">Следующая серия</string>
+    <string name="clean_new_episode">Новая серия</string>
+    <string name="clean_new_season">Новый сезон</string>
+    <string name="clean_watchlist">В списке</string>
+
+    <string name="clean_w_clear">Ясно</string>
+    <string name="clean_w_mainly_clear">Почти ясно</string>
+    <string name="clean_w_partly_cloudy">Переменная облачность</string>
+    <string name="clean_w_overcast">Облачно</string>
+    <string name="clean_w_fog">Туман</string>
+    <string name="clean_w_drizzle">Морось</string>
+    <string name="clean_w_rain">Дождь</string>
+    <string name="clean_w_snow">Снег</string>
+    <string name="clean_w_showers">Ливень</string>
+    <string name="clean_w_snow_showers">Снегопад</string>
+    <string name="clean_w_storm">Гроза</string>
+    <string name="clean_p_rain">дождь</string>
+    <string name="clean_p_snow">снег</string>
+    <string name="clean_p_storm">гроза</string>
+    <string name="clean_fc_evening">вечером %1$s</string>
+    <string name="clean_fc_night">ночью %1$s</string>
+    <string name="clean_fc_tomorrow">завтра %1$s</string>
+</resources>

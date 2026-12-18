@@ -656,6 +656,22 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return -1;
     }
 
+    /** The tile at a position, or null (CleanHome draws its own tiles from these). */
+    Entry entryAt(int position) {
+        return position >= 0 && position < items.size() ? items.get(position) : null;
+    }
+
+    /** Dock slots, filled or empty: positions below this are the dock row (CleanHome). */
+    int dockSlots() {
+        return dockRow ? Math.min(dockSize, items.size()) : 0;
+    }
+
+    /** Opens the tile at a position the way a click on it does (CleanHome). An empty slot does nothing. */
+    void open(int position) {
+        Entry e = entryAt(position);
+        if (e != null && e.kind != Entry.EMPTY) launch(e);
+    }
+
     /** Dock slots that hold an app: the whole dock unless some slots are empty. */
     int dockFilled() {
         return emptySlots > 0 ? docked : dockSize;
